@@ -973,7 +973,7 @@ function take(need) { for (const k in need) C().inv[k] -= need[k]; }
 let fullT = 0;
 function filesFull() {
   if (Date.now() - fullT < 2500) return;
-  fullT = Date.now(); toast('The file room is full. Fill a request, or open the file room to clear extras.', 'bad');
+  fullT = Date.now(); toast('The file room is full. Fill a request, or open the file room to sell extras.', 'bad');
 }
 function canMake(k) {
   if (INTAKE[k]) return INTAKE[k].lvl <= level();
@@ -1103,9 +1103,9 @@ function campusSheet() {
         <button class="link" type="button" data-act="pass" data-id="${o.biz}">Pass on this one</button></div></div>`).join('');
   if (v === 'files') {
     const ks = Object.keys(WORK).filter(have);
-    return `<h2>File room</h2><p>${fileUsed()} of ${fileCap()} spaces used. Extras can go out as one-off jobs for half price, so client requests pay far better.</p>` +
+    return `<h2>File room</h2><p>${fileUsed()} of ${fileCap()} spaces used. Your rooms and teams take what they need from here on their own, so you do not have to move anything.</p><p>Only sell what you do not need. Sold work is gone, and client requests pay far more.</p>` +
       (ks.length ? ks.map(k => `<div class="row"><img src="${iconURL(k)}" alt="" width="32" height="32"><div class="info"><div class="t">${WORK[k].n}</div><div class="d">${have(k)} in the file room</div></div>
-        <button class="act small plain" type="button" data-act="sell" data-id="${k}">Send ${Math.min(5, have(k))} for ${money(Math.round(Math.min(5, have(k)) * WORK[k].v * .5))}</button></div>`).join('') : '<p class="note">Nothing in here yet.</p>');
+        <button class="act small plain" type="button" data-act="sell" data-id="${k}">Sell ${Math.min(5, have(k))} for ${money(Math.round(Math.min(5, have(k)) * WORK[k].v * .5))}</button></div>`).join('') : '<p class="note">Nothing in here yet.</p>');
   }
   if (v === 'maker') {
     const m = f.b[id], B = ROOMS[id], full = m.q.length + m.out.length >= QUEUE;
@@ -1114,7 +1114,7 @@ function campusSheet() {
       <div class="bar"><i id="mkbar"></i></div>` + Object.keys(B.make).map(k => {
       const r = B.make[k], lock = (r.lvl || 1) > level();
       return `<div class="row"><img src="${iconURL(k)}" alt="" width="36" height="36"><div class="info"><div class="t">${WORK[k].n}${r.out > 1 ? ' x' + r.out : ''}</div>
-        <div class="d">${lock ? 'Unlocks at campus level ' + r.lvl : hasAll(r.need) ? r.time + ' seconds' : 'Still needed: ' + missing(r.need)}</div><div class="goods">${lock ? '' : needs(r.need)}</div></div>
+        <div class="d">${lock ? 'Unlocks at campus level ' + r.lvl : hasAll(r.need) ? r.time + ' seconds' : 'Still needed: ' + missing(r.need) + (Object.keys(r.need).some(x => INTAKE[x] && have(x) < r.need[x]) ? '. Start more on your desks.' : '')}</div><div class="goods">${lock ? '' : needs(r.need)}</div></div>
         <button class="buy" type="button" data-act="make" data-id="${id}" data-k="${k}" ${lock || full || !hasAll(r.need) ? 'disabled' : ''}>${full ? 'Full' : 'Make'}</button></div>`;
     }).join('');
   }
@@ -1149,7 +1149,7 @@ function campusHud() {
   const f = C(), can = f.orders.filter(o => !o.wait && hasAll(o.need)).length;
   setText('ar', f.filled + ''); setText('payday', fileUsed() + '/' + fileCap()); setText('burn', '');
   $('payday').style.color = fileUsed() + 2 > fileCap() ? 'var(--red)' : '';
-  setText('pill', can ? can + (can === 1 ? ' request' : ' requests') + ' ready to send' : Object.keys(f.served).length + ' of ' + BIZ.length + ' businesses served');
+  setText('pill', can ? can + (can === 1 ? ' request' : ' requests') + ' ready to deliver' : Object.keys(f.served).length + ' of ' + BIZ.length + ' businesses served');
   if (cache.intakelv !== level()) { cache.intakelv = level(); renderIntake(); }
   const n = $('ordn'); if (n && n.textContent !== '' + can) { n.textContent = can; n.hidden = !can; }
 }
@@ -1207,7 +1207,7 @@ function guideHud() {
   $('guide').hidden = !show; $('toasts').style.top = show ? $('guide').offsetHeight + 18 + 'px' : '';
   if (show) {
     let [say, at] = end ? ['That is the whole loop: collect, combine, deliver. Keep filling requests to level up, then tap Build to add rooms and teams.', null] : GUIDE[c.guide].now();
-    if (!end && !sheetKind && fileUsed() + BATCH > fileCap()) { say = 'Your file room is full. Tap Files and send out a few extras.'; at = '[data-room="files"]'; }
+    if (!end && !sheetKind && fileUsed() + BATCH > fileCap()) { say = 'Your file room is full. Tap Files and sell a few extras.'; at = '[data-room="files"]'; }
     $('guide').style.top = $('stage').offsetTop + 8 + 'px';
     setText('gstep', end ? 'You are set' : 'Step ' + (c.guide + 1) + ' of ' + GUIDE.length); setText('gtext', say);
     $('gdone').hidden = !end; $('gskip').hidden = end;
@@ -1343,7 +1343,7 @@ function campusBubble(key, t, o) {
   cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fillStyle = o.bg; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1; cx.stroke();
   if (o.icon) drawIcon(cx, o.icon, 0, o.sub ? -3 : 0, o.sub ? .55 : .78);
   if (o.sub) { cx.fillStyle = INK; cx.font = '700 7px "IBM Plex Mono",monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(o.sub, 0, 6.6); }
-  if (o.txt) { cx.fillStyle = o.fg || INK; cx.font = '800 9px "Bricolage Grotesque",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(o.txt, 0, .5); }
+  if (o.txt) { cx.fillStyle = o.fg || INK; cx.font = '800 ' + (o.txt.length > 6 ? 7 : 9) + 'px "Bricolage Grotesque",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(o.txt, 0, .5); }
   if (o.frac != null) ring(r, o.frac, '#2f7d5b');
   cx.restore();
 }
@@ -1378,7 +1378,7 @@ function drawCampus(t, dt) {
   }
   for (const id in f.b) nameTag('f_' + id, ROOMS[id].tag);
   const can = f.orders.some(o => !o.wait && hasAll(o.need));
-  campusBubble('f_front', t, { txt: can ? 'Send' : 'Inbox', bg: can ? '#2f7d5b' : '#fffdf6', fg: can ? '#fff' : INK, go: can });
+  campusBubble('f_front', t, { txt: can ? 'Deliver' : 'Inbox', bg: can ? '#2f7d5b' : '#fffdf6', fg: can ? '#fff' : INK, go: can });
   drawGuide(t);
 }
 /* campus input: tap a room, or press and drag across the desks */
