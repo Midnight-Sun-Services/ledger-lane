@@ -833,6 +833,11 @@ $('sheetbody').addEventListener('click', e => {
     else { delArmed = el.dataset.id; el.textContent = 'Tap again to delete'; }
   }
 });
+// On a touchscreen the click that follows a tap lands on whatever is under the finger by then. A tap on
+// the map that opens a sheet must not go on to press the sheet, or the backdrop that closes it.
+let pressed = null;
+addEventListener('pointerdown', e => { pressed = e.target; }, true);
+addEventListener('click', e => { if (e.detail && pressed === cv && e.target !== cv) { e.stopPropagation(); e.preventDefault(); } }, true);
 $('close').addEventListener('click', closeSheet);
 $('scrim').addEventListener('click', closeSheet);
 $('btnShop').addEventListener('click', () => S.ch === 2 ? openCampus('build') : openShop());
@@ -920,18 +925,18 @@ const WORK = {
 const INTAKE = { bank: { time: 10, lvl: 1 }, receipts: { time: 15, lvl: 1 }, payroll: { time: 24, lvl: 3 }, sales: { time: 32, lvl: 4 }, contracts: { time: 40, lvl: 5 } };
 const YIELD = 2, BATCH = 3, QUEUE = 3, MAXDESKS = 12;
 const ROOMS = {
-  recon:    { name: 'Reconciling room', kind: 'maker', gx: 4, gy: 1, lvl: 1, cost: 0, make: { books: { need: { bank: 1, receipts: 1 }, out: 3, time: 6 } },
+  recon:    { name: 'Reconciling room', tag: 'Reconciling', kind: 'maker', gx: 4, gy: 1, lvl: 1, cost: 0, make: { books: { need: { bank: 1, receipts: 1 }, out: 3, time: 6 } },
     look: { size: 1, body: '#cfe0d2', roof: '#2f7d5b', style: 'gable' } },
-  cfo:      { name: 'CFO team', kind: 'team', gx: 4, gy: 5, lvl: 1, cost: 0, gives: 'forecast', time: 18, color: '#17254a', floor: '#c3cce6' },
-  tax:      { name: 'Tax team', kind: 'team', gx: 6, gy: 5, lvl: 2, cost: 12000, gives: 'workpaper', time: 26, color: '#a03a6e', floor: '#edcbdc' },
-  studio:   { name: 'Report studio', kind: 'maker', gx: 6, gy: 1, lvl: 2, cost: 15000,
+  cfo:      { name: 'CFO team', tag: 'CFO team', kind: 'team', gx: 4, gy: 5, lvl: 1, cost: 0, gives: 'forecast', time: 18, color: '#17254a', floor: '#c3cce6' },
+  tax:      { name: 'Tax team', tag: 'Tax team', kind: 'team', gx: 6, gy: 5, lvl: 2, cost: 12000, gives: 'workpaper', time: 26, color: '#a03a6e', floor: '#edcbdc' },
+  studio:   { name: 'Report studio', tag: 'Reports', kind: 'maker', gx: 6, gy: 1, lvl: 2, cost: 15000,
     make: { report: { need: { bank: 2, forecast: 1 }, out: 1, time: 11 }, deck: { need: { bank: 2, forecast: 1, payroll: 1, sales: 1 }, out: 1, time: 22, lvl: 4 } },
     look: { size: 1, body: '#f0d9a8', roof: '#b97d12', style: 'pyr', awning: '#17254a' } },
-  returns:  { name: 'Tax office', kind: 'maker', gx: 4, gy: 3, lvl: 3, cost: 25000,
+  returns:  { name: 'Tax office', tag: 'Tax office', kind: 'maker', gx: 4, gy: 3, lvl: 3, cost: 25000,
     make: { filing: { need: { workpaper: 2 }, out: 1, time: 16 }, plan: { need: { workpaper: 1, payroll: 1, sales: 1 }, out: 1, time: 20, lvl: 4 } },
     look: { size: 1, body: '#f1dce6', roof: '#a03a6e', style: 'gable', awning: '#a03a6e' } },
-  ai:       { name: 'AI team', kind: 'team', gx: 6, gy: 6, lvl: 4, cost: 30000, gives: 'model', time: 34, color: '#14798a', floor: '#bfe3e8' },
-  lab:      { name: 'AI lab', kind: 'maker', gx: 6, gy: 3, lvl: 5, cost: 40000, make: { assistant: { need: { model: 2 }, out: 1, time: 20 } },
+  ai:       { name: 'AI team', tag: 'AI team', kind: 'team', gx: 6, gy: 6, lvl: 4, cost: 30000, gives: 'model', time: 34, color: '#14798a', floor: '#bfe3e8' },
+  lab:      { name: 'AI lab', tag: 'AI lab', kind: 'maker', gx: 6, gy: 3, lvl: 5, cost: 40000, make: { assistant: { need: { model: 2 }, out: 1, time: 20 } },
     look: { size: 1, body: '#8ad0d6', roof: '#17254a', style: 'flat', antenna: true, glass: true } }
 };
 const FILES = { gx: 1, gy: 1, base: 40, step: 20, costs: [5000, 10000, 18000, 30000, 45000] };
@@ -1088,6 +1093,7 @@ function campusOffers() {
 let campusView = null, campusHtml = '';
 const chip = (k, txt, ok = true) => `<span class="good ${ok ? '' : 'short'}"><img src="${iconURL(k)}" alt="${WORK[k].n}" width="24" height="24">${txt}</span>`;
 const needs = need => Object.keys(need).map(k => chip(k, have(k) + '/' + need[k], have(k) >= need[k])).join('');
+const missing = need => Object.keys(need).filter(k => have(k) < need[k]).map(k => need[k] - have(k) + '\u00d7 ' + WORK[k].n.toLowerCase()).join(', ');
 function campusSheet() {
   const f = C(), [v, id] = campusView;
   if (v === 'orders') return `<h2>Client requests</h2><p>Each number shows what you have and what the client needs.</p>` +
@@ -1108,7 +1114,7 @@ function campusSheet() {
       <div class="bar"><i id="mkbar"></i></div>` + Object.keys(B.make).map(k => {
       const r = B.make[k], lock = (r.lvl || 1) > level();
       return `<div class="row"><img src="${iconURL(k)}" alt="" width="36" height="36"><div class="info"><div class="t">${WORK[k].n}${r.out > 1 ? ' x' + r.out : ''}</div>
-        <div class="d">${lock ? 'Unlocks at campus level ' + r.lvl : r.time + ' seconds'}</div><div class="goods">${lock ? '' : needs(r.need)}</div></div>
+        <div class="d">${lock ? 'Unlocks at campus level ' + r.lvl : hasAll(r.need) ? r.time + ' seconds' : 'Still needed: ' + missing(r.need)}</div><div class="goods">${lock ? '' : needs(r.need)}</div></div>
         <button class="buy" type="button" data-act="make" data-id="${id}" data-k="${k}" ${lock || full || !hasAll(r.need) ? 'disabled' : ''}>${full ? 'Full' : 'Make'}</button></div>`;
     }).join('');
   }
@@ -1157,24 +1163,34 @@ const CLOSE = '#close', readyBubble = 'When its bubble turns gold, tap it to col
 function deskStep(say) {
   if (sheetKind) return ['Close this to get back to your desks.', CLOSE];
   if (anyDesk(p => !p.c)) return [say, 'p'];
-  return anyDesk(ready) ? ['Your desks are finished. Drag across them to collect the work first.', 'p'] : ['Your desks are all busy. Give them a few seconds.', null];
+  return anyDesk(ready) ? ['Your desks are finished. Drag across them to collect the work first.', 'cut'] : ['Your desks are all busy. Give them a few seconds.', null];
+}
+// the next thing to do towards clean books, whatever state the desks and the room are in
+function booksStep() {
+  const m = C().b.recon, need = ROOMS.recon.make.books.need, ok = hasAll(need);
+  if (sheetOn('maker', 'recon') && !m.q.length && !m.out.length && ok) return ['Tap Make. It uses one bank feed and one receipt.', '[data-act="make"]'];
+  if (sheetKind) return [m.q.length ? 'It is working on your clean books. Close this to go back.' : ok || m.out.length ? 'Close this first.' : 'You are missing ' + missing(need) + '. Close this to get more from your desks.', CLOSE];
+  if (m.out.length) return ['Your clean books are ready. Tap the reconciling room to collect them.', 'recon'];
+  if (m.q.length) return ['The reconciling room is working. ' + readyBubble, null];
+  if (ok) return ['Tap the reconciling room, the one with the green roof. It turns paperwork into clean books.', 'recon'];
+  const k = Object.keys(need).find(x => have(x) < need[x]), n = WORK[k].n;
+  if (anyDesk(ready)) return ['You need ' + n.toLowerCase() + ' for clean books. Collect your finished desks.', 'cut'];
+  if (anyDesk(p => p.c === k)) return ['Your ' + n.toLowerCase() + ' are almost done. Give them a few seconds.', null];
+  if (C().pick !== k) return ['You need ' + n.toLowerCase() + ' for clean books. Tap ' + n + ' first.', '[data-intake="' + k + '"]'];
+  return deskStep('Drag across the empty desks to start your ' + n.toLowerCase() + '.');
 }
 const GUIDE = [
   { ok: () => since('start') >= 3, now: () => deskStep('Press and drag across the empty desks to start your bank feeds. You can also tap them one at a time.') },
   { ok: () => since('collect') >= 3, now: () => sheetKind ? ['Close this to get back to your desks.', CLOSE]
-    : anyDesk(ready) ? ['They are done. Drag across the desks again to collect the work.', 'p']
+    : anyDesk(ready) ? ['They are done. Drag across the desks again to collect the work.', 'cut']
     : anyDesk(p => p.c) ? ['Nice. Watch the paper stack up. This takes about 10 seconds.', null] : ['Drag across the empty desks to start some more work.', 'p'] },
   { ok: () => C().pick === 'receipts' || since('books') > 0, now: () => sheetKind ? ['Close this first.', CLOSE] : ['Now tap Receipts to switch to a different kind of paperwork.', '[data-intake="receipts"]'] },
   { ok: () => anyDesk(p => p.c === 'receipts') || since('books') > 0, now: () => !sheetKind && C().pick !== 'receipts' ? ['Tap Receipts first.', '[data-intake="receipts"]'] : deskStep('Drag across the desks to start your receipts.') },
-  { ok: () => C().b.recon.q.length + C().b.recon.out.length > 0 || since('books') > 0, now: () => {
-    if (!sheetOn('maker', 'recon')) return sheetKind ? ['Close this first.', CLOSE] : ['While those run, tap the reconciling room. It turns paperwork into clean books.', 'recon'];
-    return hasAll(ROOMS.recon.make.books.need) ? ['Tap Make. It uses one bank feed and one receipt.', '[data-act="make"]'] : ['You need a bank feed and a receipt. Close this and collect more from your desks.', CLOSE];
-  } },
-  { ok: () => since('books') >= 3, now: () => sheetKind ? ['It is working on your clean books. Close this to go back.', CLOSE]
-    : C().b.recon.out.length ? ['Your clean books are ready. Tap the reconciling room to collect them.', 'recon'] : ['The reconciling room is working. ' + readyBubble, null] },
-  { ok: () => C().b.cfo.st !== 'hungry' || since('forecast') > 0, now: () => sheetKind ? ['Close this first.', CLOSE]
-    : have('books') >= BATCH ? ['Tap your CFO team to hand them 3 clean books. They will turn them into forecasts.', 'cfo'] : ['Your CFO team needs 3 clean books. Make more in the reconciling room.', 'recon'] },
-  { ok: () => since('forecast') >= 3, now: () => sheetKind ? ['Close this to see your CFO team.', CLOSE]
+  { ok: () => C().b.recon.q.length + C().b.recon.out.length > 0 || since('books') > 0, now: booksStep },
+  { ok: () => since('books') >= 3, now: booksStep },
+  { ok: () => C().b.cfo.st !== 'hungry' || since('forecast') > 0, now: () => have('books') < BATCH ? booksStep() : sheetKind ? ['Close this first.', CLOSE]
+    : ['Tap your CFO team to hand them 3 clean books. They will turn them into forecasts.', 'cfo'] },
+  { ok: () => since('forecast') >= 3, now: () => C().b.cfo.st === 'hungry' && have('books') < BATCH ? booksStep() : sheetKind ? ['Close this to see your CFO team.', CLOSE]
     : C().b.cfo.st === 'ready' ? ['The forecasts are ready. Tap your CFO team to collect them.', 'cfo']
     : C().b.cfo.st === 'busy' ? ['Your CFO team is on it. This takes about 18 seconds. ' + readyBubble, null] : ['Hand your CFO team 3 clean books.', 'cfo'] },
   { ok: () => since('filled') >= 1, now: () => {
@@ -1208,8 +1224,8 @@ $('gdone').addEventListener('click', endGuide);
 function drawGuide(t) {
   if (!guideAt) return;
   const beat = reduceMotion ? .5 : .5 + .5 * Math.sin(t * 5);
-  if (guideAt === 'p') {
-    const want = C().desks.some(p => !p.c) && !(GUIDE[C().guide] === GUIDE[1] && anyDesk(ready)) ? p => !p.c : ready;
+  if (guideAt === 'p' || guideAt === 'cut') {
+    const want = guideAt === 'cut' ? ready : p => !p.c;
     const ids = C().desks.map((p, i) => i).filter(i => want(C().desks[i])); if (!ids.length) return;
     cx.save(); cx.globalAlpha = .45 + .55 * beat; for (const i of ids) { const [gx, gy] = deskXY(i); cx.lineJoin = 'round'; cx.strokeStyle = '#e3a72f'; cx.lineWidth = 3; const d = diamond(gx, gy, .03); cx.beginPath(); d.forEach((q, n) => n ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.closePath(); cx.stroke(); } cx.restore();
     // sweep back and forth, row by row
@@ -1220,7 +1236,7 @@ function drawGuide(t) {
     return;
   }
   const p = BP['f_' + guideAt]; if (!p) return;
-  const m = C().b[guideAt], bubble = !m.q || m.q.length + m.out.length > 0, y = p.y + (bubble ? -19 : 8) - 6 * beat;
+  const y = p.y - 19 - 6 * beat;
   poly([[p.x - 4, y - 20], [p.x + 4, y - 20], [p.x + 4, y - 10], [p.x + 10, y - 10], [p.x, y], [p.x - 10, y - 10], [p.x - 4, y - 10]], '#e3a72f', INK);
   cx.strokeStyle = `rgba(227,167,47,${.4 + .6 * beat})`; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(p.x, p.by + 2, 32, 16, 0, 0, 7); cx.stroke();
 }
@@ -1312,13 +1328,21 @@ function drawFront() {
   BP.f_front = { x, y: y - 46, h: 24, by: y };
 }
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+function nameTag(key, txt) {
+  const p = BP[key]; if (!p) return;
+  cx.font = '700 7.5px "Bricolage Grotesque",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const w = cx.measureText(txt).width + 8, y = p.by + 15;
+  cx.fillStyle = '#fffdf6'; cx.strokeStyle = OUT; cx.lineWidth = .8; cx.beginPath(); cx.rect(p.x - w / 2, y - 5.5, w, 11); cx.fill(); cx.stroke();
+  cx.fillStyle = INK; cx.fillText(txt, p.x, y + .4);
+}
 function campusBubble(key, t, o) {
   const p = BP[key]; if (!p) return;
   const y = p.y + (reduceMotion ? 0 : Math.sin(t * 3 + p.x) * (o.go ? 2.2 : .8)), r = 13;
   cx.save(); cx.translate(p.x, y);
   poly([[-4, r - 2], [4, r - 2], [0, r + 6]], o.bg, OUT);
   cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fillStyle = o.bg; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1; cx.stroke();
-  if (o.icon) drawIcon(cx, o.icon, 0, 0, .78);
+  if (o.icon) drawIcon(cx, o.icon, 0, o.sub ? -3 : 0, o.sub ? .55 : .78);
+  if (o.sub) { cx.fillStyle = INK; cx.font = '700 7px "IBM Plex Mono",monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(o.sub, 0, 6.6); }
   if (o.txt) { cx.fillStyle = o.fg || INK; cx.font = '800 9px "Bricolage Grotesque",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(o.txt, 0, .5); }
   if (o.frac != null) ring(r, o.frac, '#2f7d5b');
   cx.restore();
@@ -1347,10 +1371,12 @@ function drawCampus(t, dt) {
     if (B.kind === 'team') {
       if (m.st === 'ready') campusBubble('f_' + id, t, { icon: B.gives, bg: '#e3a72f', go: 1 });
       else if (m.st === 'busy') campusBubble('f_' + id, t, { icon: B.gives, bg: '#fffdf6', frac: 1 - m.t / B.time });
-      else campusBubble('f_' + id, t, { icon: 'books', bg: have('books') >= BATCH ? '#fffdf6' : '#d6d3c8', go: have('books') >= BATCH });
+      else campusBubble('f_' + id, t, { icon: 'books', sub: Math.min(have('books'), BATCH) + '/' + BATCH, bg: have('books') >= BATCH ? '#fffdf6' : '#d6d3c8', go: have('books') >= BATCH });
     } else if (m.out.length) campusBubble('f_' + id, t, { icon: m.out[0], bg: '#e3a72f', go: 1 });
     else if (m.q.length) campusBubble('f_' + id, t, { icon: m.q[0], bg: '#fffdf6', frac: m.t / B.make[m.q[0]].time });
+    else { const can = Object.values(B.make).some(r => (r.lvl || 1) <= level() && hasAll(r.need)); campusBubble('f_' + id, t, { txt: 'Make', bg: can ? '#fffdf6' : '#d6d3c8', go: can }); }
   }
+  for (const id in f.b) nameTag('f_' + id, ROOMS[id].tag);
   const can = f.orders.some(o => !o.wait && hasAll(o.need));
   campusBubble('f_front', t, { txt: can ? 'Send' : 'Inbox', bg: can ? '#2f7d5b' : '#fffdf6', fg: can ? '#fff' : INK, go: can });
   drawGuide(t);
