@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ledger Lane</title>
-<meta name="claude:search" content="Ledger Lane is a small town-building tycoon game about running an accounting and advisory firm. You tap businesses on an isometric street to run discovery calls, send proposals, do the monthly work and collect payments, then hire staff and buy upgrades as your reputation grows. It has three levels: a CFO practice, a tax practice with filing deadlines, and an AI practice where client work runs itself. You can pause and keep several saved games. It looks like a toy town sitting on green-bar ledger paper. Also called a firm simulator, idle business game or city-builder.">
+<meta name="claude:search" content="Ledger Lane is a small town-building tycoon game about running an accounting and advisory firm. You tap businesses on an isometric street to run discovery calls, send proposals, do the monthly work and collect payments, then hire staff and buy upgrades as your reputation grows. It has three levels: a CFO practice, a full-service firm that combines CFO, tax and AI work for every client, and a campus where paperwork becomes finished work and you fill requests for the whole town. You can pause and keep several saved games. It looks like a toy town sitting on green-bar ledger paper. Also called a firm simulator, idle business game or city-builder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -72,7 +72,24 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #pill{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--card);border:1.5px solid var(--ink);border-radius:20px;padding:5px 14px;font-family:var(--mono);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none}
 #pill.hurry{background:var(--red);color:#fff}
 #stage[data-ch="1"]{background:repeating-linear-gradient(180deg,#eef3f7 0 26px,#dde8f0 26px 52px)}
-#stage[data-ch="2"]{background:repeating-linear-gradient(180deg,#1c2850 0 26px,#22305e 26px 52px)}
+#stage[data-ch="2"]{background:repeating-linear-gradient(180deg,#e2f1f6 0 26px,#d3e9f1 26px 52px)}
+#stage[data-ch="2"] #town{touch-action:none}
+/* campus: intake strip, file room and request buttons, work chips */
+#intake{display:flex;gap:6px;overflow-x:auto;padding:7px 12px;background:var(--card);border-top:2px solid var(--ink)}
+.intk{flex:none;display:flex;align-items:center;gap:5px;padding:4px 9px 4px 5px;border:2px solid var(--line);border-radius:8px;background:#fff;font-size:12.5px;font-weight:700;line-height:1.15;text-align:left}
+.intk small{display:block;font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ink-soft)}
+.intk[aria-pressed="true"]{border-color:var(--ink);background:#fbe6b5}
+.intk:disabled{background:#efebdd;color:#6f6c60;cursor:default}
+.intk:disabled img{opacity:.45}
+.fbtn{flex:none;position:relative;border:2px solid var(--ink);border-radius:8px;background:#fff;padding:8px 10px;font-size:13px;font-weight:700;box-shadow:0 3px 0 var(--ink)}
+.fbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.fbtn b{display:inline-block;margin-left:5px;min-width:18px;height:18px;border-radius:9px;background:var(--green);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
+.goods{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.good{display:inline-flex;align-items:center;gap:3px;padding:1px 7px 1px 3px;border:1.5px solid var(--green);border-radius:7px;background:#fff;font-family:var(--mono);font-size:12px;font-weight:600}
+.good.short{border-color:var(--line);color:var(--red)}
+.slots{min-height:30px;align-items:center}
+.obtn{flex:none;display:flex;flex-direction:column;align-items:center;gap:8px}
+.link{font-size:12px;color:var(--ink-soft);text-decoration:underline;padding:4px}
 .crit{padding:9px 0;border-bottom:1px dashed var(--line)}
 .crit .top{display:flex;justify-content:space-between;gap:10px;font-weight:700}
 .crit .top .num{font-size:13px;white-space:nowrap}
@@ -162,9 +179,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div id="app">
   <header id="hud">
     <div class="stat"><span class="lbl">Cash</span><span id="cash" class="num">$0</span></div>
-    <div class="stat"><span class="lbl">Owed to you</span><span id="ar" class="num">$0</span></div>
-    <div class="stat"><span class="lbl">Reputation <span id="lvl">1/7</span></span><div class="bar"><i id="xpbar"></i></div></div>
-    <div class="stat"><span class="lbl">Payday</span><div class="payrow"><span id="payday" class="num">75s</span><span id="burn"></span></div></div>
+    <div class="stat"><span class="lbl" id="arlbl">Owed to you</span><span id="ar" class="num">$0</span></div>
+    <div class="stat"><span class="lbl"><span id="replbl">Reputation</span> <span id="lvl">1/7</span></span><div class="bar"><i id="xpbar"></i></div></div>
+    <div class="stat"><span class="lbl" id="paylbl">Payday</span><div class="payrow"><span id="payday" class="num">75s</span><span id="burn"></span></div></div>
   </header>
   <button id="goal" type="button" aria-label="Goals and level progress"><span class="tag" id="leveltag">CFO</span><span id="goaltext"></span><span id="goalreward"></span><span class="more" aria-hidden="true">&rsaquo;</span></button>
   <main id="stage">
@@ -173,6 +190,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <div id="toasts" aria-live="polite"></div>
     <div id="paused" hidden><div><h2>Paused</h2><p>The clock is stopped. Nothing happens until you resume.</p><button id="btnResume" class="act" type="button">Resume</button></div></div>
   </main>
+  <div id="intake" role="group" aria-label="Paperwork to put on desks" hidden></div>
   <footer id="dock">
     <div id="team"></div>
     <button id="btnPause" class="ibtn" type="button" aria-label="Pause the game"></button>
@@ -196,30 +214,33 @@ const OFFICE = { gx: 2, gy: 2 };
 const PATIENCE = 25, MONTH = 75, RENT = 100;
 const SAVE_KEY = 'ledger-lane-v1';
 
-// one set of service levels per game level: CFO, Tax, AI
+// service levels for the CFO level, and service bundles for the full-service level
 const TIERSETS = [
   [
     { key: 'Build',   blurb: 'Clean books and a monthly close',   mult: 1,   win: .85, time: 8,  job: 'monthly close' },
     { key: 'Advise',  blurb: 'Adds forecasts and KPI reviews',    mult: 1.6, win: .60, time: 11, job: 'cash forecast' },
     { key: 'Empower', blurb: 'A full fractional CFO seat',        mult: 2.4, win: .38, time: 14, job: 'strategy session' }
   ], [
-    { key: 'File',       blurb: 'An accurate return, on time',           mult: 1,   win: .85, time: 14, job: 'tax return',      risk: .04 },
-    { key: 'Plan',       blurb: 'Adds quarterly planning and estimates', mult: 1.6, win: .60, time: 19, job: 'planned return',  risk: .09 },
-    { key: 'Strategize', blurb: 'Entity structure and multi-year plan',  mult: 2.4, win: .38, time: 25, job: 'strategy return', risk: .16 }
-  ], [
-    { key: 'Assist',    blurb: 'AI drafts, people check',          mult: 1,   win: .85, time: 10, job: 'AI build', risk: .12 },
-    { key: 'Automate',  blurb: 'A whole workflow runs itself',     mult: 1.6, win: .60, time: 14, job: 'AI build', risk: .18 },
-    { key: 'Transform', blurb: 'AI agents across the business',    mult: 2.4, win: .38, time: 18, job: 'AI build', risk: .25 }
+    { key: 'CFO',            blurb: 'The monthly close and forecast',       win: .85 },
+    { key: 'CFO + Tax',      blurb: 'Adds a return, due every season',       win: .60 },
+    { key: 'CFO + Tax + AI', blurb: 'Adds an AI rollout that takes over the monthly work', win: .38 }
   ]
 ];
 const tiers = () => TIERSETS[S.ch];
+// level two: every client can need three kinds of work. mult scales the fee.
+const JOBS = {
+  cfo: { tag: 'CFO', name: 'monthly close', mult: 1,   time: 9,  color: '#17254a' },
+  tax: { tag: 'Tax', name: 'tax return',    mult: 1.6, time: 14, color: '#a03a6e' },
+  ai:  { tag: 'AI',  name: 'AI build',      mult: 1.3, time: 12, color: '#14798a' }
+};
+const JOBKEYS = ['cfo', 'tax', 'ai'], NOTICE = .1, DRIFT = .15, ADD_AT = 80;
 const STAGES = ['pilot', 'team training', 'go-live'];
 const LEVELS = [
   { name: 'CFO', practice: 'CFO practice', fee: 1,   cost: 0,      passive: 0 },
-  { name: 'Tax', practice: 'tax practice', fee: 2.5, cost: 200000, passive: 5000 },
-  { name: 'AI',  practice: 'AI practice',  fee: 4,   cost: 400000, passive: 15000 }
+  { name: 'Full-service', practice: 'full-service firm', fee: 2.5, cost: 200000, passive: 5000 },
+  { name: 'Campus', practice: 'firm campus', fee: 0, cost: 400000, passive: 0 }
 ];
-const MAXREP = 7, SEASON = 90;
+const MAXREP = 7, SEASON = 120;
 const BASE = [0, 300, 750, 1600];
 const SIZE_H = [0, 24, 34, 46];
 const SIZE_T = [0, 1, 1.2, 1.5];
@@ -238,22 +259,15 @@ const BIZ = [
   { id: 'hotel',   name: 'Aurora Hotel',        gx: 0, gy: 2, size: 3, lvl: 5, body: '#c9a3d6', roof: '#6b4a8a', style: 'pyr',   awning: '#e3a72f', quote: 'Full every weekend. So where is the profit?' },
   { id: 'labs',    name: 'Borealis Labs',       gx: 2, gy: 0, size: 3, lvl: 6, body: '#8ad0d6', roof: '#17254a', style: 'flat',  antenna: true, glass: true, quote: 'Investors keep asking about our runway.' }
 ];
-const QUOTES = [null, {
-  bakery: 'Is a sourdough starter a dependent?', auto: 'I put the receipts in the glovebox. Which car? Good question.',
-  florist: 'I thought estimated taxes meant I could guess.', coffee: 'Can I write off the espresso I drink?',
+const QUOTES = {
+  bakery: 'Is a sourdough starter a dependent?', auto: 'I want estimates written before the coffee is cold.',
+  florist: 'I thought estimated taxes meant I could guess.', coffee: 'My nephew says I need an agent. For coffee?',
   dental: 'New X-ray machine. Do we expense it or depreciate it?', roofing: 'We work in four states. Is that four headaches?',
-  vet: 'The clinic cat is on payroll. Is that allowed?', brewery: 'Excise tax, sales tax, income tax. Do I get a punch card?',
-  builders: 'Percentage of completion of what, exactly?', freight: 'Fuel tax credits? We have been missing those?',
-  hotel: 'Our last preparer retired in the middle of our return.', labs: 'We do research all day. Someone said there is a credit.'
-}, {
-  bakery: 'Can it tell me how many croissants to bake on Monday?', auto: 'I want estimates written before the coffee is cold.',
-  florist: 'Could it answer the phone on Valentine\'s Day?', coffee: 'My nephew says I need an agent. For coffee?',
-  dental: 'Half my front desk is on hold with insurance.', roofing: 'Send a drone photo, get a bid. Possible?',
-  vet: 'If it can write visit notes, I can go home for dinner.', brewery: 'We have ten years of batch notes nobody reads.',
-  builders: 'Change orders vanish into email. Find them for me.', freight: 'Dispatch runs on sticky notes and hope.',
+  vet: 'If AI can write visit notes, I can go home for dinner.', brewery: 'Excise tax, sales tax, income tax. Do I get a punch card?',
+  builders: 'Change orders vanish into email. Find them for me.', freight: 'Fuel tax credits? We have been missing those?',
   hotel: 'Guests ask the same nine questions every day.', labs: 'We have six AI pilots and no results.'
-}];
-const quote = b => (QUOTES[S.ch] && QUOTES[S.ch][b.id]) || b.quote;
+};
+const quote = b => S.ch === 1 ? QUOTES[b.id] : b.quote;
 const BIZ_BY_ID = Object.fromEntries(BIZ.map(b => [b.id, b]));
 
 const HIRES = [
@@ -263,8 +277,8 @@ const HIRES = [
   { role: 'Analyst',          cost: 5500, pay: 800, color: '#3f7fd0', speed: 1.5 },
   { role: 'Tax preparer',       cost: 12000, pay: 1200, color: '#b0487c', speed: 1.6, ch: 1 },
   { role: 'Enrolled agent',     cost: 25000, pay: 1800, color: '#5d7f2b', speed: 1.75, ch: 1 },
-  { role: 'Automation builder', cost: 60000, pay: 3000, color: '#2b8fa8', speed: 1.9, ch: 2 },
-  { role: 'Data engineer',      cost: 90000, pay: 4000, color: '#8a5a2b', speed: 2, ch: 2 }
+  { role: 'Automation builder', cost: 60000, pay: 3000, color: '#2b8fa8', speed: 1.9, ch: 1 },
+  { role: 'Data engineer',      cost: 90000, pay: 4000, color: '#8a5a2b', speed: 2, ch: 1 }
 ];
 const nextHire = () => { const h = HIRES[S.staff.length - 1]; return h && (h.ch || 0) <= S.ch ? h : null; };
 const UPG = [
@@ -275,16 +289,17 @@ const UPG = [
   { id: 'autopay', name: 'Autopay',               desc: 'A third of payments per level arrive without a tap, never late', costs: [2000, 8000, 20000] },
   { id: 'portal', ch: 1, name: 'Document portal',   desc: 'More clients send their documents without a reminder', costs: [5000, 15000, 40000] },
   { id: 'review', ch: 1, name: 'Second review',     desc: 'Fewer returns draw an IRS notice',                    costs: [5000, 15000, 40000] },
-  { id: 'play',   ch: 2, name: 'Reusable playbooks', desc: 'AI builds finish 25% faster per level',              costs: [20000, 50000, 120000] },
-  { id: 'guard',  ch: 2, name: 'Quality monitoring', desc: 'Live automations drift less often',                  costs: [20000, 50000, 120000] }
+  { id: 'play',   ch: 1, name: 'Reusable playbooks', desc: 'AI builds finish 25% faster per level',              costs: [20000, 50000, 120000] },
+  { id: 'guard',  ch: 1, name: 'Quality monitoring', desc: 'Live automations drift less often',                  costs: [20000, 50000, 120000] }
 ];
 const XP = [0, 40, 110, 220, 380, 600, 900, Infinity];
 const LATE = [.35, .2, .1, 0];
 
-const CLIENT_STATES = ['wait', 'work', 'working', 'invoiced', 'pay', 'overdue', 'nudging', 'docs', 'chasing', 'audit', 'auditing', 'filed', 'live', 'drift', 'checking'];
+const CLIENT_STATES = ['wait', 'work', 'working', 'invoiced', 'pay', 'overdue', 'nudging', 'docs', 'chasing', 'audit', 'auditing', 'live', 'drift', 'checking'];
 const isClient = st => CLIENT_STATES.includes(st);
 const liveCount = s => Object.values(s.lots).filter(l => l.live && isClient(l.st)).length;
 const clientCount = s => Object.values(s.lots).filter(l => isClient(l.st)).length;
+const fullCount = s => Object.values(s.lots).filter(l => isClient(l.st) && l.tier === 2 && l.live).length;
 const levelOf = s => { let l = 1; while (s.xp >= XP[l]) l++; return l; };
 
 const GOALSETS = [[
@@ -302,26 +317,32 @@ const GOALSETS = [[
   { t: 'Reach reputation 6',                              r: 5000, ok: s => levelOf(s) >= 6 },
   { t: 'Sign every business in town',                           r: 10000, ok: s => clientCount(s) >= BIZ.length }
 ], [
-  { t: 'Win your first tax client',                               r: 2000,  ok: s => s.stats.wins >= 1 },
-  { t: 'Tap Docs to chase missing paperwork, then prepare a return', r: 2000, ok: s => s.stats.jobs >= 1 },
-  { t: 'File 5 returns',                                          r: 4000,  ok: s => s.stats.jobs >= 5 },
-  { t: 'Hire a tax preparer or buy a tax upgrade',                r: 5000,  ok: s => s.staff.length >= 6 || s.up.portal > 0 || s.up.review > 0 },
-  { t: 'Serve 6 tax clients at once',                             r: 8000,  ok: s => clientCount(s) >= 6 },
-  { t: 'Save clients $250,000 in tax',                            r: 10000, ok: s => s.saved >= 250000 }
+  { t: 'Win your first full-service client',                      r: 2000,  ok: s => s.stats.wins >= 1 },
+  { t: 'Tap a client with a gold plus to add Tax or AI',          r: 3000,  ok: s => s.stats.adds >= 1 },
+  { t: 'File a tax return before the deadline',                   r: 3000,  ok: s => s.stats.filed >= 1 },
+  { t: 'Finish an AI pilot',                                      r: 4000,  ok: s => s.stats.builds >= 1 },
+  { t: 'Take one client live on AI: pilot, training, go-live',    r: 8000,  ok: s => liveCount(s) >= 1 },
+  { t: 'Serve 6 clients at once',                                 r: 8000,  ok: s => clientCount(s) >= 6 },
+  { t: 'Have 4 clients running CFO, Tax and AI',                  r: 15000, ok: s => fullCount(s) >= 4 }
 ], [
-  { t: 'Win your first AI client',                                r: 5000,  ok: s => s.stats.wins >= 1 },
-  { t: 'Finish a pilot',                                          r: 5000,  ok: s => s.stats.jobs >= 1 },
-  { t: 'Take one client live: pilot, training, go-live',          r: 15000, ok: s => liveCount(s) >= 1 },
-  { t: 'Have 4 clients live',                                     r: 20000, ok: s => liveCount(s) >= 4 },
-  { t: 'Save clients 10,000 hours',                               r: 25000, ok: s => s.hours >= 10000 }
+  { t: 'Pick bank feeds below, then drag across the empty desks', r: 1000,  ok: s => s.campus.did.start >= 4 },
+  { t: 'Drag across the finished desks to collect the work',      r: 1000,  ok: s => s.campus.did.collect >= 4 },
+  { t: 'Tap the reconciling room, make clean books, collect them', r: 1500, ok: s => s.campus.did.books >= 3 },
+  { t: 'Tap the CFO team to hand them books, then collect the forecasts', r: 2000, ok: s => s.campus.did.forecast >= 3 },
+  { t: 'Tap the front desk by the road and fill a request',       r: 2000,  ok: s => s.campus.filled >= 1 },
+  { t: 'Reach campus level 2, then build the report studio',      r: 4000,  ok: s => !!s.campus.b.studio },
+  { t: 'Finish 3 monthly reports',                                r: 4000,  ok: s => s.campus.did.report >= 3 },
+  { t: 'Bring in the Tax team',                                   r: 4000,  ok: s => !!s.campus.b.tax },
+  { t: 'Fill 10 client requests',                                 r: 8000,  ok: s => s.campus.filled >= 10 },
+  { t: 'Open every room on the campus',                           r: 15000, ok: s => Object.keys(ROOMS).every(k => s.campus.b[k]) }
 ]];
 const goals = () => GOALSETS[S.ch];
 // what it takes to win each level: [label, now, target, format]
 const usd = n => '$' + Math.max(0, Math.floor(n)).toLocaleString('en-US'), plain = n => Math.floor(n).toLocaleString('en-US');
 const WINS = [
   s => [['Cash in the bank', s.cash, 250000, usd], ['Reputation', levelOf(s), MAXREP, plain], ['Businesses signed at once', clientCount(s), BIZ.length, plain]],
-  s => [['Cash in the bank', s.cash, 500000, usd], ['Reputation', levelOf(s), MAXREP, plain], ['Tax saved for clients', s.saved, 1000000, usd], ['Clean season: all 12 signed, none late', s.clean, 1, plain]],
-  s => [['Cash in the bank', s.cash, 1000000, usd], ['Reputation', levelOf(s), MAXREP, plain], ['Hours saved for clients', s.hours, 50000, plain], ['Clients live at once', liveCount(s), BIZ.length, plain]]
+  s => [['Cash in the bank', s.cash, 500000, usd], ['Reputation', levelOf(s), MAXREP, plain], ['Clients running CFO, Tax and AI', fullCount(s), BIZ.length, plain], ['Clean season: all 12 filed on time', s.clean, 1, plain]],
+  s => [['Campus level', levelOf(s), MAXREP, plain], ['Requests filled', s.campus.filled, 60, plain], ['Businesses served', Object.keys(s.campus.served).length, BIZ.length, plain], ['Campus revenue', s.campus.earned, 500000, usd]]
 ];
 
 /* ---------- state ---------- */
@@ -334,12 +355,12 @@ function fresh() {
   BIZ.forEach(b => lots[b.id] = { st: b.lvl <= 1 ? 'idle' : 'vacant', t: 0, tot: 0, age: 0, tier: 0, happy: 0, billed: 0, cool: 0, thr: false });
   lots.bakery.st = 'lead'; lots.bakery.t = 1e6; lots.bakery.tot = 1e6;
   return {
-    v: 1, id: newId(), name: 'My firm', cash: 1500, xp: 0, payT: MONTH, leadT: 12, goal: 0,
+    v: 1, gen: 2, id: newId(), name: 'My firm', cash: 1500, xp: 0, payT: MONTH, leadT: 12, goal: 0,
     staff: [{ name: 'You', role: 'Founder', color: '#17254a', speed: 1, pay: 0, task: null }],
     up: { auto: 0, mkt: 0, remind: 0, pitch: 0, autopay: 0, portal: 0, review: 0, play: 0, guard: 0 },
     lots,
-    ch: 0, won: [false, false, false], season: 1, dl: SEASON, late: 0, saved: 0, clean: 0, hours: 0,
-    stats: { disc: 0, props: 0, wins: 0, jobs: 0, collected: 0, thrived: 0, lost: 0 }
+    ch: 0, won: [false, false, false], season: 1, dl: SEASON, late: 0, clean: 0, campus: null,
+    stats: { disc: 0, props: 0, wins: 0, jobs: 0, collected: 0, thrived: 0, lost: 0, adds: 0, filed: 0, builds: 0 }
   };
 }
 function valid(d) { return d && d.v === 1 && d.lots && Array.isArray(d.staff) && d.stats && d.up; }
@@ -348,12 +369,30 @@ function load() {
   return null;
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+// Saves from before levels two and three changed. Old Tax and AI games both continue in the
+// full-service level: cash, team, upgrades and clients stay, and the level's goals start over.
+function upgradeSave(d) {
+  if (d.gen === 2) return d;
+  d.gen = 2;
+  if (!d.ch) return d;
+  const had = d.ch;
+  d.ch = 1; d.won = [true, false, false]; d.goal = 0; d.season = 1; d.dl = SEASON; d.clean = 0;
+  d.staff.forEach(m => { m.task = null; });
+  for (const id in d.lots) {
+    const L = d.lots[id];
+    if (isClient(L.st)) { L.st = 'wait'; L.t = L.tot = rand(3, 12); L.tier = had; L.job = 'cfo'; L.fs = 0; L.live = had === 2 && !!L.live; L.stage = L.live ? 3 : 0; }
+    else if (L.st !== 'vacant') { L.st = 'idle'; L.cool = 5; }
+  }
+  return d;
+}
 function adopt(d) {
+  upgradeSave(d);
   const f = fresh();
   BIZ.forEach(b => { if (!d.lots[b.id]) d.lots[b.id] = f.lots[b.id]; });
-  for (const k of ['ch', 'won', 'season', 'dl', 'late', 'saved', 'clean', 'hours']) if (d[k] == null) d[k] = f[k];
+  for (const k of ['ch', 'won', 'season', 'dl', 'late', 'clean']) if (d[k] == null) d[k] = f[k];
   if (!d.id) d.id = newId();
   if (!d.name) d.name = 'My firm';
+  if (d.ch === 2 && !d.campus) d.campus = newCampus();
   d.up = Object.assign(f.up, d.up); d.stats = Object.assign(f.stats, d.stats);
   return d;
 }
@@ -365,7 +404,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const money = n => (n < 0 ? '\u2212$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const level = () => levelOf(S);
-const fee = (b, L, tier = L.tier) => Math.round(BASE[b.size] * LEVELS[S.ch].fee * tiers()[tier].mult * (L.thr ? 1.15 : 1) / 10) * 10;
+const fee = (b, L, tier = L.tier) => Math.round(BASE[b.size] * LEVELS[S.ch].fee * (S.ch === 1 ? JOBS[L.job || 'cfo'].mult : tiers()[tier].mult) * (L.thr ? 1.15 : 1) / 10) * 10;
 const burn = () => RENT + S.staff.reduce((a, m) => a + (m.pay || 0), 0);
 const net = () => LEVELS[S.ch].passive - burn();
 const freeStaff = () => S.staff.find(m => !m.task);
@@ -429,44 +468,56 @@ function finishTask(m) {
     L.st = 'live'; L.t = L.tot = rand(8, 12); L.happy += 5; touchMood(b, L); gainXP(5);
     floatAt(b.id, 'Back on track', '#2f7d5b');
   } else {
-    const onTime = S.ch === 1 || L.age <= PATIENCE;
+    const onTime = L.age <= PATIENCE || (S.ch === 1 && L.job === 'tax');
     L.st = 'invoiced'; L.t = L.tot = S.ch === 1 ? rand(3, 6) : rand(5, 9);
     L.happy += onTime ? 10 : 3; touchMood(b, L);
     S.stats.jobs++; gainXP(4 + 2 * L.tier);
-    if (S.ch === 1) {
-      const sv = fee(b, L) * 3; L.fs = S.season; S.saved += sv;
-      floatAt(b.id, 'Filed. Saved ' + money(sv), '#2f7d5b');
-    } else if (S.ch === 2) {
-      floatAt(b.id, STAGES[L.stage || 0] + ' done'); L.stage = (L.stage || 0) + 1;
-    } else floatAt(b.id, 'Invoice sent ' + money(fee(b, L)));
+    if (S.ch !== 1) floatAt(b.id, 'Invoice sent ' + money(fee(b, L)));
+    else if (L.job === 'tax') {
+      L.fs = S.season; S.stats.filed++; floatAt(b.id, 'Filed. Saved ' + money(fee(b, L) * 3), '#2f7d5b');
+    } else if (L.job === 'ai') {
+      floatAt(b.id, STAGES[L.stage || 0] + ' done'); L.stage = (L.stage || 0) + 1; S.stats.builds++;
+    } else { L.books = S.season; floatAt(b.id, 'Books closed'); }
   }
 }
-function startReturn(L) {
-  L.st = Math.random() < .3 + .2 * S.up.portal ? 'work' : 'docs'; L.age = 0;
+// Level two: what this client needs next. Closed books mean the return can skip the document
+// chase, and a live AI rollout takes the monthly close off your team's plate.
+const taxDue = L => L.tier >= 1 && L.fs !== S.season;
+function nextJob(L) {
+  const last = L.job; L.age = 0;
+  if (taxDue(L) && (L.books === S.season || S.dl < SEASON * .55)) {
+    L.job = 'tax'; L.st = L.books === S.season || Math.random() < .3 + .2 * S.up.portal ? 'work' : 'docs';
+  } else if (L.tier === 2 && !L.live && last !== 'ai') { L.job = 'ai'; L.st = 'work'; }
+  else { L.job = 'cfo'; if (L.live) { L.st = 'live'; L.t = L.tot = rand(8, 12); } else L.st = 'work'; }
+}
+const canAdd = L => S.ch === 1 && L.tier < 2 && L.happy >= ADD_AT && ['wait', 'live', 'invoiced', 'working'].includes(L.st);
+function addService(b) {
+  const L = S.lots[b.id]; if (!canAdd(L)) return;
+  L.tier++; S.stats.adds++; gainXP(8 * b.size);
+  if (L.tier === 1 && S.dl < 35) L.fs = S.season;
+  toast(b.name + ' added ' + (L.tier === 1 ? 'Tax' : 'AI'), 'good'); floatAt(b.id, '+ ' + (L.tier === 1 ? 'Tax' : 'AI'), '#2f7d5b'); confetti(24);
+  openInfo(b);
 }
 // where a client goes once this round is paid for
 function afterCycle(b, L) {
-  if (S.ch === 1) { if (L.fs === S.season) L.st = 'filed'; else startReturn(L); }
-  else if (S.ch === 2 && L.stage >= 3) {
-    if (!L.live) { L.live = true; toast(b.name + ' is live. It now earns on its own.', 'good'); confetti(24); }
-    L.st = 'live'; L.t = L.tot = rand(8, 12);
-  } else { L.st = 'wait'; L.t = L.tot = rand(7, 12); }
+  if (S.ch === 1 && L.job === 'ai' && L.stage >= 3 && !L.live) {
+    L.live = true; toast(b.name + ' is live on AI. Its monthly work now runs itself.', 'good'); confetti(24);
+  }
+  L.st = 'wait'; L.t = L.tot = rand(7, 12);
 }
 function leave(b, L, why) {
-  L.st = 'idle'; L.cool = 30; L.thr = false; L.live = false; L.stage = 0; S.stats.lost++;
+  L.st = 'idle'; L.cool = 30; L.thr = false; L.live = false; L.stage = 0; L.books = 0; S.stats.lost++;
   toast(b.name + why, 'bad');
 }
 function tickSeason(dt) {
   S.dl -= dt;
-  const cl = BIZ.filter(b => isClient(S.lots[b.id].st));
-  const open = cl.filter(b => S.lots[b.id].fs !== S.season);
-  const settled = cl.length > 0 && cl.every(b => S.lots[b.id].st === 'filed');
-  if (S.dl > 0 && !(settled && S.dl < SEASON - 25)) return;
+  if (S.dl > 0) return;
+  const cl = BIZ.filter(b => isClient(S.lots[b.id].st) && S.lots[b.id].tier >= 1);
+  const open = cl.filter(b => taxDue(S.lots[b.id]));
   let fines = 0;
   for (const b of open) {
     const L = S.lots[b.id];
-    if (L.st === 'audit' || L.st === 'auditing') continue;
-    const f = Math.round(fee(b, L) / 20) * 10; fines += f; S.late++;
+    const f = Math.round(BASE[b.size] * LEVELS[1].fee * JOBS.tax.mult / 20) * 10; fines += f; S.late++;
     L.happy -= 30; touchMood(b, L);
     if (L.happy <= 0) { if (L.st === 'working') L.happy = 5; else leave(b, L, ' left after a late filing'); }
   }
@@ -478,10 +529,10 @@ function tickSeason(dt) {
     else toast('Every return filed on time. Bonus ' + money(bonus), 'good');
   }
   S.season++; S.dl = SEASON;
-  for (const b of BIZ) { const L = S.lots[b.id]; if (L.st === 'filed') startReturn(L); }
 }
 const hasWon = () => WINS[S.ch](S).every(c => c[1] >= c[2]);
 function tick(dt) {
+  if (S.ch === 2) { tickCampus(dt); return progress(); }
   if (S.ch === 1) tickSeason(dt);
   // payday
   S.payT -= dt;
@@ -512,8 +563,8 @@ function tick(dt) {
         L.t -= dt;
         if (L.t <= 0) {
           if (Math.random() < winChance(L.tier)) {
-            L.st = 'wait'; L.t = L.tot = 2.5; L.happy = 70; L.age = 0; L.thr = false; L.billed = 0; L.live = false; L.stage = 0; L.fs = 0;
-            if (S.ch === 1 && S.dl < 35) { L.st = 'filed'; L.fs = S.season; }
+            L.st = 'wait'; L.t = L.tot = 2.5; L.happy = 70; L.age = 0; L.thr = false; L.billed = 0; L.live = false; L.stage = 0; L.books = 0; L.job = 'cfo';
+            L.fs = S.ch === 1 && S.dl < 35 ? S.season : 0;   // too late in the season to owe a return
             S.stats.wins++; gainXP(12 * b.size);
             toast(b.name + ' signed on: ' + tiers()[L.tier].key + ' at ' + money(fee(b, L)) + ' a month', 'good');
             floatAt(b.id, 'Signed!', '#2f7d5b'); confetti(24);
@@ -524,24 +575,24 @@ function tick(dt) {
         }
         break;
       case 'wait':
-        L.t -= dt; if (L.t <= 0) { if (S.ch === 1) startReturn(L); else { L.st = 'work'; L.age = 0; } }
+        L.t -= dt; if (L.t <= 0) { if (S.ch === 1) nextJob(L); else { L.st = 'work'; L.age = 0; } }
         break;
       case 'chasing':
         L.t -= dt; if (L.t <= 0) { L.st = 'work'; L.age = 0; }
         break;
       case 'live':
-        S.hours += dt * (L.tier + 1) * b.size * 4;
         L.t -= dt;
         if (L.t <= 0) {
           const amt = Math.round(fee(b, L) * .06) * 10;
           S.cash += amt; L.billed += amt; S.stats.collected += amt; gainXP(2);
-          L.happy += 3; touchMood(b, L);
+          L.happy += 3; touchMood(b, L); L.books = S.season;
           floatAt(b.id, '+' + money(amt), '#2f7d5b'); L.t = L.tot = rand(8, 12);
-          if (Math.random() < tiers()[L.tier].risk * (1 - .25 * S.up.guard)) { L.st = 'drift'; L.age = 0; }
+          if (taxDue(L)) nextJob(L);
+          else if (Math.random() < DRIFT * (1 - .25 * S.up.guard)) { L.st = 'drift'; L.age = 0; }
         }
         break;
       case 'work': case 'audit': case 'drift':
-        if (S.ch === 1 && L.st === 'work') break;   // the filing deadline is the clock here
+        if (S.ch === 1 && L.job === 'tax' && L.st === 'work') break;   // the filing deadline is the clock here
         L.age += dt;
         if (L.age > PATIENCE) {
           L.happy -= 3 * dt; touchMood(b, L);
@@ -562,10 +613,13 @@ function tick(dt) {
   }
   for (const m of S.staff) {
     if (!m.task) continue;
-    m.task.remain -= dt * (m.speed || 1) * (m.task.kind === 'work' ? 1 + .25 * S.up.auto + (S.ch === 2 ? .25 * S.up.play : 0) : 1);
+    m.task.remain -= dt * (m.speed || 1) * (m.task.kind === 'work' ? 1 + .25 * S.up.auto + (S.ch === 1 && S.lots[m.task.lot].job === 'ai' ? .25 * S.up.play : 0) : 1);
     if (m.task.remain <= 0) finishTask(m);
   }
-  // goals
+  progress();
+}
+// goals, reputation and winning work the same way on every level
+function progress() {
   const g = goals()[S.goal];
   if (g && g.ok(S)) {
     S.cash += g.r; S.goal++;
@@ -576,8 +630,9 @@ function tick(dt) {
   const nl = level();
   if (nl > lastLevel) {
     lastLevel = nl;
-    const opens = BIZ.filter(b => b.lvl === nl).map(b => b.name);
-    toast('Reputation ' + nl + ' of ' + MAXREP + (opens.length ? (S.ch ? '. Now open to you: ' : '. Opening in town: ') + opens.join(' and ') : ''), 'big');
+    const opens = S.ch === 2 ? Object.values(ROOMS).filter(b => b.lvl === nl).map(b => b.name).concat(Object.keys(INTAKE).filter(k => INTAKE[k].lvl === nl).map(k => WORK[k].n))
+      : BIZ.filter(b => b.lvl === nl).map(b => b.name);
+    toast((S.ch === 2 ? 'Campus level ' : 'Reputation ') + nl + ' of ' + MAXREP + (opens.length ? (S.ch === 2 ? '. Unlocked: ' : S.ch ? '. Now open to you: ' : '. Opening in town: ') + opens.join(' and ') : ''), 'big');
     confetti(70);
   }
   if (!S.won[S.ch] && hasWon()) { S.won[S.ch] = true; confetti(160); save(); openWin(); }
@@ -587,7 +642,7 @@ function tick(dt) {
 function collect(b, L) {
   const amt = fee(b, L);
   S.cash += amt; L.billed += amt; S.stats.collected += amt; gainXP(3 * b.size);
-  if (S.ch === 1 && Math.random() < tiers()[L.tier].risk * (1 - .25 * S.up.review)) {
+  if (S.ch === 1 && L.job === 'tax' && Math.random() < NOTICE * (1 - .25 * S.up.review)) {
     L.st = 'audit'; L.age = 0; toast(b.name + ' got an IRS notice. Tap it to respond.', 'bad');
   } else afterCycle(b, L);
   floatAt(b.id, '+' + money(amt), '#2f7d5b'); coins(b.id, 6);
@@ -606,9 +661,10 @@ function tapLot(b) {
     case 'work': {
       const m = freeStaff();
       if (!m) return toast('Everyone is busy. Wait for someone to free up, or hire help.');
-      const T = tiers()[L.tier].time * SIZE_T[b.size];
+      const J = S.ch === 1 ? JOBS[L.job] : { time: tiers()[L.tier].time, name: tiers()[L.tier].job };
+      const T = J.time * SIZE_T[b.size] * (L.live && L.job === 'tax' ? .7 : 1);
       m.task = { lot: b.id, kind: 'work', remain: T, total: T }; L.st = 'working';
-      floatAt(b.id, m.name + ': ' + (S.ch === 2 ? STAGES[L.stage || 0] : tiers()[L.tier].job));
+      floatAt(b.id, m.name + ': ' + (S.ch === 1 && L.job === 'ai' ? STAGES[L.stage || 0] : J.name));
       break;
     }
     case 'pay': collect(b, L); break;
@@ -661,12 +717,12 @@ function openProposal(b) {
     const p = winChance(i), cls = p >= .7 ? 'hi' : p >= .45 ? 'mid' : 'lo';
     return `<button class="tier" type="button" data-act="propose" data-id="${b.id}" data-tier="${i}">
       <span class="name">${t.key}</span><span class="blurb">${t.blurb}</span>
-      <span class="fee">${money(fee(b, L, i))} ${['a month', 'a return', 'a stage'][S.ch]}</span>
+      <span class="fee">${S.ch === 1 ? JOBKEYS.slice(0, i + 1).map(k => money(fee(b, { job: k })) + { cfo: ' a month', tax: ' a return', ai: ' an AI stage' }[k]).join('<br>') : money(fee(b, L, i)) + ' a month'}</span>
       <span class="odds ${cls}">${Math.round(p * 100)}% likely to sign</span></button>`;
   }).join('');
   showSheet('proposal', `<h2>Proposal for ${esc(b.name)}</h2>
     <p class="quote">&ldquo;${esc(quote(b))}&rdquo;</p>
-    <p>Pick the service level to pitch. Bigger engagements pay more and take longer, and they are harder to win.${['', ' They also draw more IRS notices.', ' They also drift more once they are live.'][S.ch]}</p>
+    <p>${S.ch === 1 ? 'Pick the bundle to pitch. Bigger bundles are harder to win. You can also start small and add Tax and AI once the client is happy.' : 'Pick the service level to pitch. Bigger engagements pay more and take longer, and they are harder to win.'}</p>
     <div class="tiers">${cards}</div>`);
 }
 const STATUS = {
@@ -683,32 +739,37 @@ const STATUS = {
   nudging: 'Reminder sent. Payment should arrive shortly.',
   docs: 'Missing paperwork. Tap Docs to ask for it.',
   chasing: 'They are digging out their documents.',
-  filed: 'Filed. Nothing to do until next season.',
   audit: 'The IRS sent a notice. Tap it to assign someone.',
   auditing: 'Your team is answering the notice.',
-  live: 'Live and earning on its own.',
+  live: 'AI is running the monthly work and earning on its own.',
   drift: 'The automation is drifting. Tap it to run a quality check.',
   checking: 'Quality check in progress.'
 };
-const STATUS_BY_LEVEL = [{}, {
-  wait: 'Getting set up for filing season.', work: 'Documents are in. Tap the clipboard to prepare the return before the deadline.'
-}, {
-  wait: 'Getting ready for the next stage.', work: 'Ready for the next stage. Tap the clipboard to start it.'
-}];
-const status = st => STATUS_BY_LEVEL[S.ch][st] || STATUS[st] || '';
+const JOBSTATUS = {
+  cfo: 'Waiting on this month\'s close. Tap the CFO bubble to start it.', tax: 'The return is ready to prepare. Tap the Tax bubble before the deadline.',
+  ai: 'Ready for the next AI stage. Tap the AI bubble to start it.'
+};
+const status = L => (S.ch === 1 && L.st === 'work' && JOBSTATUS[L.job]) || STATUS[L.st] || '';
+function services(b, L) {
+  const tax = L.tier < 1 ? 'Not yet' : L.fs === S.season ? 'Filed this season' : 'Return due this season';
+  const ai = L.tier < 2 ? 'Not yet' : L.live ? 'Live' : 'Next: ' + (STAGES[L.stage || 0] || 'go-live payment');
+  const next = L.tier === 0 ? 'Tax' : 'AI';
+  return { rows: `<dt>CFO</dt><dd>${L.live ? 'Run by AI' : 'Monthly close'}</dd><dt>Tax</dt><dd>${tax}</dd><dt>AI</dt><dd>${ai}</dd>`,
+    add: L.tier > 1 ? '' : canAdd(L) ? `<div class="btnrow"><button class="act" type="button" data-act="add" data-id="${b.id}">Add ${next}</button></div>`
+      : `<p class="note">Get happiness to ${ADD_AT}% to add ${next}.</p>` };
+}
 function openInfo(b) {
   const L = S.lots[b.id];
-  let body;
-  if (L.st === 'vacant') body = S.ch ? `<p>They will consider your ${LEVELS[S.ch].practice} once your reputation reaches ${b.lvl}.</p>` : `<p>This lot opens when your reputation reaches ${b.lvl}.</p>`;
-  else if (isClient(L.st)) body = `<p>${status(L.st)}</p>
+  let body; const sv = S.ch === 1 ? services(b, L) : null;
+  if (L.st === 'vacant') body = S.ch ? `<p>They will consider your firm once your reputation reaches ${b.lvl}.</p>` : `<p>This lot opens when your reputation reaches ${b.lvl}.</p>`;
+  else if (isClient(L.st)) body = `<p>${status(L)}</p>
     <dl class="kv">
-      <dt>Service level</dt><dd>${tiers()[L.tier].key}${L.thr ? ' (Thriving)' : ''}</dd>
-      <dt>${['Monthly fee', 'Fee per return', 'Fee per stage'][S.ch]}</dt><dd>${money(fee(b, L))}</dd>
-      ${S.ch === 2 ? `<dt>Rollout</dt><dd>${L.live ? 'Live' : 'Next: ' + (STAGES[L.stage || 0] || 'go-live payment')}</dd>` : ''}
+      ${sv ? sv.rows : `<dt>Service level</dt><dd>${tiers()[L.tier].key}${L.thr ? ' (Thriving)' : ''}</dd>
+      <dt>Monthly fee</dt><dd>${money(fee(b, L))}</dd>`}
       <dt>Collected so far</dt><dd>${money(L.billed)}</dd>
       <dt>Happiness</dt><dd><div class="mood ${L.happy < 35 ? 'low' : ''}"><i style="width:${Math.round(L.happy)}%"></i></div></dd>
-    </dl>`;
-  else body = `<p class="quote">&ldquo;${esc(quote(b))}&rdquo;</p><p>${status(L.st)}</p>`;
+    </dl>${sv ? sv.add : ''}`;
+  else body = `<p class="quote">&ldquo;${esc(quote(b))}&rdquo;</p><p>${status(L)}</p>`;
   showSheet('info', `<h2>${esc(b.name)}</h2>${body}`);
 }
 function openShop() {
@@ -718,8 +779,8 @@ function openShop() {
   const hireRow = next ? `<div class="row"><div class="info"><div class="t">Hire a ${next.role.toLowerCase()}</div>
     <div class="d">Runs one more job at a time. Costs ${money(next.pay)} each payday.</div></div>
     <button class="buy" type="button" data-act="hire" data-cost="${next.cost}">${money(next.cost)}</button></div>`
-    : `<div class="row"><div class="info"><div class="d">${S.ch < 2 ? 'The office is full. The next level adds more desks.' : 'The office is full.'}</div></div></div>`;
-  const ups = UPG.filter(u => !u.ch || u.ch === S.ch).map(u => {
+    : `<div class="row"><div class="info"><div class="d">${S.ch < 1 ? 'The office is full. The next level adds more desks.' : 'The office is full.'}</div></div></div>`;
+  const ups = UPG.filter(u => (u.ch || 0) <= S.ch).map(u => {
     const lv = S.up[u.id], c = u.costs[lv];
     return `<div class="row"><div class="info"><div class="t">${u.name} <span class="pips">${'\u25CF'.repeat(lv)}${'\u25CB'.repeat(3 - lv)}</span></div>
       <div class="d">${u.desc}</div></div>
@@ -727,7 +788,7 @@ function openShop() {
         : `<button class="buy" type="button" data-act="upgrade" data-id="${u.id}" data-cost="${c}">${money(c)}</button>`}</div>`;
   }).join('');
   showSheet('shop', `<h2>Grow the firm</h2>
-    <p>Rent is ${money(RENT)} each payday.${S.ch ? ' Your earlier ' + (S.ch > 1 ? 'practices run themselves and bring' : 'practice runs itself and brings') + ' in ' + money(LEVELS[S.ch].passive) + ' each payday.' : ''}</p>
+    <p>Rent is ${money(RENT)} each payday.${S.ch ? ' Your original CFO clients bring in ' + money(LEVELS[S.ch].passive) + ' each payday.' : ''}</p>
     <h3>Team</h3>${team}${hireRow}
     <h3>Upgrades</h3>${ups}`);
   refreshShop();
@@ -739,7 +800,13 @@ function refreshShop() {
 $('sheetbody').addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act;
-  if (a === 'propose') sendProposal(BIZ_BY_ID[el.dataset.id], +el.dataset.tier);
+  if (a === 'add') addService(BIZ_BY_ID[el.dataset.id]);
+  else if (a === 'deliver') deliver(el.dataset.id);
+  else if (a === 'pass') passOrder(el.dataset.id);
+  else if (a === 'sell') sell(el.dataset.id);
+  else if (a === 'make') queue(el.dataset.id, el.dataset.k);
+  else if (a === 'build') build(el.dataset.id);
+  else if (a === 'propose') sendProposal(BIZ_BY_ID[el.dataset.id], +el.dataset.tier);
   else if (a === 'hire') hire();
   else if (a === 'upgrade') upgrade(el.dataset.id);
   else if (a === 'level') enterLevel(+el.dataset.ch);
@@ -755,7 +822,8 @@ $('sheetbody').addEventListener('click', e => {
 });
 $('close').addEventListener('click', closeSheet);
 $('scrim').addEventListener('click', closeSheet);
-$('btnShop').addEventListener('click', openShop);
+$('btnShop').addEventListener('click', () => S.ch === 2 ? openCampus('build') : openShop());
+$('team').addEventListener('click', e => { const b = e.target.closest('[data-room]'); if (b) openCampus(b.dataset.room); });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSheet();
   else if ((e.key === 'p' || e.key === 'P') && !/input|textarea/i.test(e.target.tagName) && S) setPaused(!paused);
@@ -763,15 +831,17 @@ addEventListener('keydown', e => {
 
 /* ---------- levels ---------- */
 const INTRO = [null, {
-  h: 'Tax level', p: 'A partner now runs your CFO clients, so the whole town is up for grabs again, this time for tax work.',
-  li: ['<b>Beat the deadline.</b> Every client needs a return filed each season. Late returns cost you penalties and goodwill.',
-    '<b>Chase documents.</b> Tap Docs to ask for missing paperwork, then tap the clipboard to prepare the return.',
-    '<b>Answer IRS notices.</b> Bigger strategies save more tax and draw more notices.']
+  h: 'Level two: the full-service firm', p: 'CFO, Tax and AI now work together under one roof. The whole town is up for grabs again, and every client can use all three.',
+  li: ['<b>CFO comes first.</b> Close the books and the tax return can skip the hunt for documents.',
+    '<b>Tax has a deadline.</b> File every return before the season clock runs out, or pay penalties.',
+    '<b>AI takes over the monthly work.</b> Finish the pilot, training and go-live, and that client earns on its own. Tap Check if it drifts.',
+    '<b>Grow each client.</b> A gold plus means they are happy enough to add Tax or AI.']
 }, {
-  h: 'AI level', p: 'Tax runs itself too. Now help the town put AI to work.',
-  li: ['<b>Three stages per client.</b> Pilot, team training, go-live. You get paid for each one.',
-    '<b>Live clients earn on their own.</b> No clipboard and no coin to tap.',
-    '<b>Watch for drift.</b> When you see Check, send someone to review the output before the client loses trust.']
+  h: 'Level three: the campus', p: 'The firm has outgrown the office, so you are building a campus. Paperwork comes in, finished work goes out.',
+  li: ['<b>Fill the desks.</b> Pick a kind of paperwork, then drag across the desks. Drag again when it is done.',
+    '<b>Hand work to your teams.</b> Turn bank feeds and receipts into clean books. CFO, Tax and AI need them to start.',
+    '<b>Combine it.</b> Build reports, board decks, tax returns, tax plans and AI assistants.',
+    '<b>Fill requests.</b> Tap the front desk by the road to send work to the 12 businesses in town.']
 }];
 function critRows() {
   return WINS[S.ch](S).map(([l, v, t, f]) => `<div class="crit ${v >= t ? 'ok' : ''}"><div class="top"><span>${l}</span><span class="num">${v >= t ? 'Done' : f(v) + ' of ' + f(t)}</span></div>
@@ -780,7 +850,7 @@ function critRows() {
 function nextButton() {
   if (!S.won[S.ch] || S.ch > 1) return '';
   const n = LEVELS[S.ch + 1], ok = S.cash >= n.cost;
-  return `<p>Opening the ${n.practice} costs ${money(n.cost)}. Your team, upgrades and remaining cash come with you.</p>
+  return `<p>Opening the ${n.practice} costs ${money(n.cost)}. ${S.ch ? 'Your remaining cash comes with you.' : 'Your team, upgrades and remaining cash come with you.'}</p>
     <div class="btnrow"><button class="act" type="button" data-act="level" data-ch="${S.ch + 1}" ${ok ? '' : 'disabled'}>Open the ${n.practice}</button>
     <button class="act plain" type="button" data-act="close">Keep playing here</button></div>`;
 }
@@ -791,39 +861,436 @@ function openLevels() {
 }
 function openWin() {
   const last = S.ch === 2;
-  showSheet('win', `<h2>${last ? 'You built the whole firm' : 'You won the ' + LEVELS[S.ch].name + ' level'}</h2>
-    <p>${['Every business in town is a client, and the bank balance shows it.', 'Every return on time, and more than a million dollars saved for your clients.',
-      'CFO, tax and AI, with all 12 businesses live. There is nobody left in town to win over.'][S.ch]}</p>
+  showSheet('win', `<h2>${last ? 'You built the firm the whole town runs on' : 'You won the ' + LEVELS[S.ch].name + ' level'}</h2>
+    <p>${['Every business in town is a client, and the bank balance shows it.', 'All 12 businesses run on your CFO, Tax and AI work, and every return went out on time.',
+      'From a flour bag full of receipts to a campus that serves all 12 businesses. Nice work.'][S.ch]}</p>
     ${critRows()}${last ? '<div class="btnrow"><button class="act" type="button" data-act="close">Keep playing</button></div>' : nextButton()}`);
 }
 function setLevel(ch) {
   const f = fresh();
   S.ch = ch; S.xp = 0; S.goal = 0; S.payT = MONTH; S.leadT = 6; S.lots = f.lots; S.stats = f.stats;
-  S.season = 1; S.dl = SEASON; S.late = S.saved = S.clean = S.hours = 0;
+  S.season = 1; S.dl = SEASON; S.late = S.clean = 0; S.campus = ch === 2 ? newCampus() : null;
   S.staff.forEach(m => { m.task = null; });
 }
 function openIntro() {
   const i = INTRO[S.ch];
   showSheet('intro', `<h2>${i.h}</h2><p>${i.p}</p><ul>${i.li.map(x => `<li>${x}</li>`).join('')}</ul>
-    <h3>To win</h3>${critRows()}<div class="btnrow"><button class="act" type="button" data-act="close">Open for business</button></div>`);
+    <h3>To win</h3>${critRows()}<div class="btnrow"><button class="act" type="button" data-act="close">${S.ch === 2 ? 'Open the campus' : 'Open for business'}</button></div>`);
 }
 function enterLevel(ch) {
   if (ch !== S.ch + 1 || !S.won[S.ch] || S.cash < LEVELS[ch].cost) return;
   S.cash -= LEVELS[ch].cost; setLevel(ch); switchTo(S); openIntro();
 }
-// #try-tax and #try-ai open a separate preview game; the current game is kept
+// #try-2 and #try-3 open a separate preview game; the current game is kept
 function preview() {
-  const ch = { '#try-tax': 1, '#try-ai': 2 }[location.hash]; if (!ch) return;
+  const ch = { '#try-2': 1, '#try-3': 2, '#try-tax': 1, '#try-ai': 1 }[location.hash]; if (!ch) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (!stashCurrent()) return;
-  const n = fresh(); n.name = LEVELS[ch].name + ' preview'; n.cash = 60000;
+  const n = fresh(); n.name = LEVELS[ch].name + ' preview'; n.cash = ch === 2 ? 100000 : 60000;
   n.up.auto = n.up.mkt = n.up.remind = n.up.pitch = n.up.autopay = 2;
-  HIRES.slice(0, 4 + 2 * (ch - 1)).forEach(h => n.staff.push({ name: h.role, role: h.role, color: h.color, speed: h.speed, pay: h.pay, task: null }));
+  HIRES.slice(0, 4).forEach(h => n.staff.push({ name: h.role, role: h.role, color: h.color, speed: h.speed, pay: h.pay, task: null }));
   for (let i = 0; i < ch; i++) n.won[i] = true;
   S = n; setLevel(ch); switchTo(S); openIntro();
 }
 $('goal').addEventListener('click', openLevels);
 addEventListener('hashchange', () => { if (S) preview(); });
+
+/* ---------- level three: the campus ---------- */
+// Everything here runs only when S.ch === 2. Paperwork goes on desks, the three teams and the
+// workrooms turn it into finished work, and the town's businesses send requests for it.
+// Finished and unfinished work lives in C().inv, keyed by the names below.
+const WORK = {
+  bank: { n: 'Bank feeds', v: 150 }, receipts: { n: 'Receipts', v: 220 }, payroll: { n: 'Payroll files', v: 350 }, sales: { n: 'Sales data', v: 500 }, contracts: { n: 'Contracts', v: 650 },
+  books: { n: 'Clean books', v: 200 }, forecast: { n: 'Forecasts', v: 700 }, workpaper: { n: 'Tax workpapers', v: 900 }, model: { n: 'AI models', v: 1300 },
+  report: { n: 'Monthly reports', v: 1400 }, deck: { n: 'Board decks', v: 4200 }, filing: { n: 'Tax returns', v: 2600 }, plan: { n: 'Tax plans', v: 3800 }, assistant: { n: 'AI assistants', v: 3800 }
+};
+const INTAKE = { bank: { time: 10, lvl: 1 }, receipts: { time: 15, lvl: 1 }, payroll: { time: 24, lvl: 3 }, sales: { time: 32, lvl: 4 }, contracts: { time: 40, lvl: 5 } };
+const YIELD = 2, BATCH = 3, QUEUE = 3, MAXDESKS = 12;
+const ROOMS = {
+  recon:    { name: 'Reconciling room', kind: 'maker', gx: 4, gy: 1, lvl: 1, cost: 0, make: { books: { need: { bank: 1, receipts: 1 }, out: 3, time: 6 } },
+    look: { size: 1, body: '#cfe0d2', roof: '#2f7d5b', style: 'gable' } },
+  cfo:      { name: 'CFO team', kind: 'team', gx: 4, gy: 5, lvl: 1, cost: 0, gives: 'forecast', time: 18, color: '#17254a', floor: '#c3cce6' },
+  tax:      { name: 'Tax team', kind: 'team', gx: 6, gy: 5, lvl: 2, cost: 12000, gives: 'workpaper', time: 26, color: '#a03a6e', floor: '#edcbdc' },
+  studio:   { name: 'Report studio', kind: 'maker', gx: 6, gy: 1, lvl: 2, cost: 15000,
+    make: { report: { need: { bank: 2, forecast: 1 }, out: 1, time: 11 }, deck: { need: { bank: 2, forecast: 1, payroll: 1, sales: 1 }, out: 1, time: 22, lvl: 4 } },
+    look: { size: 1, body: '#f0d9a8', roof: '#b97d12', style: 'pyr', awning: '#17254a' } },
+  returns:  { name: 'Tax office', kind: 'maker', gx: 4, gy: 3, lvl: 3, cost: 25000,
+    make: { filing: { need: { workpaper: 2 }, out: 1, time: 16 }, plan: { need: { workpaper: 1, payroll: 1, sales: 1 }, out: 1, time: 20, lvl: 4 } },
+    look: { size: 1, body: '#f1dce6', roof: '#a03a6e', style: 'gable', awning: '#a03a6e' } },
+  ai:       { name: 'AI team', kind: 'team', gx: 6, gy: 6, lvl: 4, cost: 30000, gives: 'model', time: 34, color: '#14798a', floor: '#bfe3e8' },
+  lab:      { name: 'AI lab', kind: 'maker', gx: 6, gy: 3, lvl: 5, cost: 40000, make: { assistant: { need: { model: 2 }, out: 1, time: 20 } },
+    look: { size: 1, body: '#8ad0d6', roof: '#17254a', style: 'flat', antenna: true, glass: true } }
+};
+const FILES = { gx: 1, gy: 1, base: 40, step: 20, costs: [5000, 10000, 18000, 30000, 45000] };
+const FRONT = { gx: 2, gy: 2 };
+const SCANNERS = [8000, 20000, 45000];
+// what each business in town asks for, and what they say about it
+const WANTS = {
+  bakery: [['receipts', 'books', 'report', 'forecast'], 'The flour bag is empty. The receipts are yours now.'], auto: [['receipts', 'books', 'report'], 'We found the glovebox receipts. All of them.'],
+  florist: [['sales', 'forecast', 'report'], 'How many roses for Valentine\'s week?'], coffee: [['bank', 'forecast', 'filing'], 'Tell me which drink actually makes money.'],
+  dental: [['payroll', 'filing', 'assistant'], 'Can something else sit on hold with insurance?'], roofing: [['payroll', 'forecast', 'filing'], 'Get us through February.'],
+  vet: [['books', 'forecast', 'model', 'plan'], 'The second location is happening.'], brewery: [['sales', 'contracts', 'filing'], 'Excise tax. Again.'],
+  builders: [['contracts', 'report', 'deck'], 'Which of these twelve jobs makes money?'], freight: [['contracts', 'report', 'assistant'], 'The bank wants it by Friday.'],
+  hotel: [['payroll', 'sales', 'plan', 'assistant'], 'Those same nine questions, please.'], labs: [['books', 'model', 'deck'], 'Board meeting on Thursday. No pressure.']
+};
+function newCampus() {
+  return { desks: Array.from({ length: 6 }, () => ({ c: null, t: 0 })), inv: { bank: 4, receipts: 4 }, files: 0, scan: 0, pick: 'bank',
+    b: { recon: { q: [], out: [], t: 0 }, cfo: { st: 'hungry', t: 0 } }, orders: [], served: {}, filled: 0, earned: 0, did: {} };
+}
+const C = () => S.campus;
+const fileCap = () => FILES.base + FILES.step * C().files;
+const fileUsed = () => Object.values(C().inv).reduce((a, n) => a + n, 0);
+const have = k => C().inv[k] || 0;
+const hasAll = need => Object.keys(need).every(k => have(k) >= need[k]);
+const did = (k, n = 1) => { C().did[k] = (C().did[k] || 0) + n; };
+const deskXY = i => [i % 3, 3 + Math.floor(i / 3)];
+const deskLimit = () => Math.min(MAXDESKS, 6 + level() - 1);
+const requestSlots = () => level() >= 5 ? 5 : level() >= 3 ? 4 : 3;
+function store(k, n) {
+  if (fileUsed() + n > fileCap()) return false;
+  C().inv[k] = have(k) + n; return true;
+}
+function take(need) { for (const k in need) C().inv[k] -= need[k]; }
+let fullT = 0;
+function filesFull() {
+  if (Date.now() - fullT < 2500) return;
+  fullT = Date.now(); toast('The file room is full. Fill a request, or open the file room to clear extras.', 'bad');
+}
+function canMake(k) {
+  if (INTAKE[k]) return INTAKE[k].lvl <= level();
+  return Object.keys(C().b).some(id => ROOMS[id].gives === k || (ROOMS[id].make && ROOMS[id].make[k] && (ROOMS[id].make[k].lvl || 1) <= level()));
+}
+function newRequest() {
+  const f = C(), busy = f.orders.map(o => o.biz);
+  const c = BIZ.filter(b => !busy.includes(b.id) && WANTS[b.id][0].some(canMake)).sort((a, b) => (f.served[a.id] || 0) - (f.served[b.id] || 0) || Math.random() - .5);
+  if (!c.length) return null;
+  const b = c[Math.floor(Math.random() * Math.min(4, c.length))], pool = WANTS[b.id][0].filter(canMake).sort(() => Math.random() - .5);
+  const lv = level(), n = Math.min(pool.length, 1 + Math.floor(Math.random() * (lv >= 3 ? 3 : 2))), need = {};
+  let v = 0;
+  pool.slice(0, n).forEach(k => {
+    const q = INTAKE[k] || k === 'books' ? 2 + Math.floor(rand(0, 2 + lv * .5)) : 1 + Math.floor(rand(0, 1 + lv * .35));
+    need[k] = q; v += q * WORK[k].v;
+  });
+  return { biz: b.id, need, pay: Math.round(v * 1.5 / 50) * 50, xp: 5 + Math.round(v / 1000) };
+}
+function tickCampus(dt) {
+  const f = C();
+  for (const p of f.desks) if (p.c) p.t = Math.min(INTAKE[p.c].time, p.t + dt * (1 + .25 * f.scan));
+  for (const id in f.b) {
+    const m = f.b[id], B = ROOMS[id];
+    if (B.kind === 'team') { if (m.st === 'busy') { m.t -= dt; if (m.t <= 0) m.st = 'ready'; } }
+    else if (m.q.length) {
+      m.t += dt;
+      if (m.t >= B.make[m.q[0]].time) { m.t = 0; m.out.push(m.q.shift()); }
+    }
+  }
+  f.orders = f.orders.filter(o => !o.wait || (o.wait -= dt) > 0);
+  while (f.orders.length < requestSlots()) { const o = newRequest(); if (!o) break; f.orders.push(o); }
+}
+/* campus actions */
+const ready = p => p.c && p.t >= INTAKE[p.c].time;
+function startWork(i) {
+  const p = C().desks[i], c = C().pick;
+  if (p.c || INTAKE[c].lvl > level()) return;
+  p.c = c; p.t = 0; did('start');
+}
+function collectWork(i) {
+  const p = C().desks[i]; if (!ready(p)) return;
+  if (!store(p.c, YIELD)) return filesFull();
+  floatAt('p' + i, '+' + YIELD + ' ' + WORK[p.c].n.toLowerCase(), '#2f7d5b');
+  did('collect'); gainXP(1); p.c = null; p.t = 0;
+}
+function tapRoom(id) {
+  if (id === 'files') return openCampus('files');
+  if (id === 'front') return openCampus('orders');
+  const m = C().b[id], B = ROOMS[id];
+  if (!m) return openCampus('build');
+  if (B.kind === 'team') {
+    if (m.st === 'busy') return floatAt('f_' + id, Math.ceil(m.t) + 's to go');
+    if (m.st === 'ready') {
+      if (!store(B.gives, BATCH)) return filesFull();
+      m.st = 'hungry'; did(B.gives, BATCH); gainXP(4);
+      return floatAt('f_' + id, '+' + BATCH + ' ' + WORK[B.gives].n.toLowerCase(), '#2f7d5b');
+    }
+    if (have('books') < BATCH) return toast('The ' + B.name + ' needs ' + BATCH + ' clean books. Make them in the reconciling room from bank feeds and receipts.');
+    C().inv.books -= BATCH; m.st = 'busy'; m.t = B.time;
+    return floatAt('f_' + id, 'On it');
+  }
+  if (m.out.length) {
+    let got = 0;
+    while (m.out.length) {
+      const k = m.out[0], n = B.make[k].out;
+      if (!store(k, n)) { filesFull(); break; }
+      m.out.shift(); did(k, n); gainXP(3 + (B.make[k].lvl || 0)); got += n;
+    }
+    if (got) floatAt('f_' + id, '+' + got + ' finished', '#2f7d5b');
+    return;
+  }
+  openCampus('maker', id);
+}
+function queue(id, k) {
+  const m = C().b[id], r = ROOMS[id].make[k];
+  if (!m || m.q.length + m.out.length >= QUEUE || !hasAll(r.need) || (r.lvl || 1) > level()) return;
+  take(r.need); m.q.push(k); refreshCampus();
+}
+let van = null;
+function deliver(id) {
+  const f = C(), i = f.orders.findIndex(o => o.biz === id && !o.wait), o = f.orders[i];
+  if (!o || !hasAll(o.need)) return;
+  take(o.need); f.orders[i] = { wait: 3 };
+  S.cash += o.pay; f.earned += o.pay; f.filled++; f.served[id] = (f.served[id] || 0) + 1; gainXP(o.xp);
+  van = 0; toast(BIZ_BY_ID[id].name + ' paid ' + money(o.pay), 'good'); coins('f_front', 6); refreshCampus();
+}
+function passRequest(id) {
+  const f = C(), i = f.orders.findIndex(o => o.biz === id && !o.wait); if (i < 0) return;
+  f.orders[i] = { wait: 12 }; refreshCampus();
+}
+function sell(k) {
+  const n = Math.min(5, have(k)); if (!n) return;
+  C().inv[k] -= n; const v = Math.round(n * WORK[k].v * .5); S.cash += v; C().earned += v; refreshCampus();
+}
+function build(what) {
+  const f = C(), o = campusOffers().find(x => x.id === what);
+  if (!o || o.lock || S.cash < o.cost) return;
+  S.cash -= o.cost;
+  if (what === 'desk') f.desks.push({ c: null, t: 0 });
+  else if (what === 'filesup') f.files++;
+  else if (what === 'scan') f.scan++;
+  else { f.b[what] = ROOMS[what].kind === 'team' ? { st: 'hungry', t: 0 } : { q: [], out: [], t: 0 }; popT['f_' + what] = 0; confetti(24); }
+  toast(o.done, 'good'); refreshCampus();
+}
+function campusOffers() {
+  const f = C(), lv = level(), r = [];
+  for (const id in ROOMS) if (!f.b[id]) {
+    const B = ROOMS[id], g = B.gives ? 'Gives ' + WORK[B.gives].n.toLowerCase() : 'Makes ' + Object.keys(B.make).map(k => WORK[k].n.toLowerCase()).join(' and ');
+    r.push({ id, name: B.name, desc: g, cost: B.cost, lock: lv < B.lvl ? B.lvl : 0, done: B.name + ' is open' });
+  }
+  if (f.desks.length < MAXDESKS) r.push({ id: 'desk', name: 'One more desk', desc: f.desks.length + ' of ' + MAXDESKS + ' desks', cost: 3000 * (f.desks.length - 5), lock: f.desks.length >= deskLimit() ? lv + 1 : 0, done: 'New desk ready for work' });
+  if (f.files < FILES.costs.length) r.push({ id: 'filesup', name: 'Bigger file room', desc: 'Holds ' + FILES.step + ' more. Now ' + fileCap(), cost: FILES.costs[f.files], lock: 0, done: 'The file room now holds ' + (fileCap() + FILES.step) });
+  if (f.scan < SCANNERS.length) r.push({ id: 'scan', name: 'Faster scanners', desc: 'Desk work finishes 25% faster per level. Level ' + f.scan + ' of ' + SCANNERS.length, cost: SCANNERS[f.scan], lock: 0, done: 'Desk work now finishes faster' });
+  return r;
+}
+/* campus sheets: rebuilt only when their content changes, so a tap is never lost */
+let campusView = null, campusHtml = '';
+const chip = (k, txt, ok = true) => `<span class="good ${ok ? '' : 'short'}"><img src="${iconURL(k)}" alt="${WORK[k].n}" width="24" height="24">${txt}</span>`;
+const needs = need => Object.keys(need).map(k => chip(k, have(k) + '/' + need[k], have(k) >= need[k])).join('');
+function campusSheet() {
+  const f = C(), [v, id] = campusView;
+  if (v === 'orders') return `<h2>Client requests</h2><p>Each number shows what you have and what the client needs.</p>` +
+    f.orders.map(o => o.wait ? '<div class="row"><div class="info"><div class="d">A new request is on its way.</div></div></div>'
+      : `<div class="row order"><div class="info"><div class="t">${BIZ_BY_ID[o.biz].name}</div><div class="d">${WANTS[o.biz][1]}</div><div class="goods">${needs(o.need)}</div></div>
+        <div class="obtn"><button class="buy" type="button" data-act="deliver" data-id="${o.biz}" ${hasAll(o.need) ? '' : 'disabled'}>Deliver ${money(o.pay)}</button>
+        <button class="link" type="button" data-act="pass" data-id="${o.biz}">Pass on this one</button></div></div>`).join('');
+  if (v === 'files') {
+    const ks = Object.keys(WORK).filter(have);
+    return `<h2>File room</h2><p>${fileUsed()} of ${fileCap()} spaces used. Extras can go out as one-off jobs for half price, so client requests pay far better.</p>` +
+      (ks.length ? ks.map(k => `<div class="row"><img src="${iconURL(k)}" alt="" width="32" height="32"><div class="info"><div class="t">${WORK[k].n}</div><div class="d">${have(k)} in the file room</div></div>
+        <button class="act small plain" type="button" data-act="sell" data-id="${k}">Send ${Math.min(5, have(k))} for ${money(Math.round(Math.min(5, have(k)) * WORK[k].v * .5))}</button></div>`).join('') : '<p class="note">Nothing in here yet.</p>');
+  }
+  if (v === 'maker') {
+    const m = f.b[id], B = ROOMS[id], full = m.q.length + m.out.length >= QUEUE;
+    const slots = m.out.map(k => chip(k, 'Ready')).concat(m.q.map((k, i) => chip(k, i ? 'Next' : 'Making'))).join('');
+    return `<h2>${B.name}</h2><div class="goods slots">${slots || '<span class="note">Nothing in the works. Pick something to make.</span>'}</div>
+      <div class="bar"><i id="mkbar"></i></div>` + Object.keys(B.make).map(k => {
+      const r = B.make[k], lock = (r.lvl || 1) > level();
+      return `<div class="row"><img src="${iconURL(k)}" alt="" width="36" height="36"><div class="info"><div class="t">${WORK[k].n}${r.out > 1 ? ' x' + r.out : ''}</div>
+        <div class="d">${lock ? 'Unlocks at campus level ' + r.lvl : r.time + ' seconds'}</div><div class="goods">${lock ? '' : needs(r.need)}</div></div>
+        <button class="buy" type="button" data-act="make" data-id="${id}" data-k="${k}" ${lock || full || !hasAll(r.need) ? 'disabled' : ''}>${full ? 'Full' : 'Make'}</button></div>`;
+    }).join('');
+  }
+  return `<h2>Grow the campus</h2>` + (campusOffers().map(o => `<div class="row"><div class="info"><div class="t">${o.name}</div><div class="d">${o.desc}</div></div>
+    ${o.lock ? `<button class="buy" type="button" disabled>Level ${o.lock}</button>` : `<button class="buy" type="button" data-act="build" data-id="${o.id}" ${S.cash < o.cost ? 'disabled' : ''}>${money(o.cost)}</button>`}</div>`).join('') || '<p>Everything is built.</p>');
+}
+function openCampus(v, id) { campusView = [v, id]; campusHtml = campusSheet(); showSheet('campus', campusHtml); }
+function refreshCampus() {
+  if (sheetKind !== 'campus') return;
+  const h = campusSheet();
+  if (h !== campusHtml) {
+    const box = $('sheetbody'), i = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+    campusHtml = h; box.innerHTML = h;
+    const b = i >= 0 && box.querySelectorAll('button')[i]; if (b) b.focus({ preventScroll: true });
+  }
+  const bar = $('mkbar'), m = campusView[0] === 'maker' && C().b[campusView[1]];
+  if (bar) bar.style.width = (m && m.q.length ? m.t / ROOMS[campusView[1]].make[m.q[0]].time * 100 : 0) + '%';
+}
+/* campus dock and numbers at the top */
+function renderIntake() {
+  const lv = level();
+  $('intake').innerHTML = Object.keys(INTAKE).map(k => {
+    const lock = INTAKE[k].lvl > lv;
+    return `<button type="button" class="intk" data-intake="${k}" aria-pressed="${C().pick === k}" ${lock ? 'disabled' : ''}><img src="${iconURL(k)}" alt="" width="28" height="28"><span>${WORK[k].n}<small>${lock ? 'Level ' + INTAKE[k].lvl : INTAKE[k].time + 's'}</small></span></button>`;
+  }).join('');
+}
+$('intake').addEventListener('click', e => {
+  const b = e.target.closest('[data-intake]'); if (!b || S.ch !== 2) return;
+  C().pick = b.dataset.intake; renderIntake(); $('intake').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+});
+function campusHud() {
+  const f = C(), can = f.orders.filter(o => !o.wait && hasAll(o.need)).length;
+  setText('ar', f.filled + ''); setText('payday', fileUsed() + '/' + fileCap()); setText('burn', '');
+  $('payday').style.color = fileUsed() + 2 > fileCap() ? 'var(--red)' : '';
+  setText('pill', can ? can + (can === 1 ? ' request' : ' requests') + ' ready to send' : Object.keys(f.served).length + ' of ' + BIZ.length + ' businesses served');
+  if (cache.intakelv !== level()) { cache.intakelv = level(); renderIntake(); }
+  const n = $('ordn'); if (n && n.textContent !== '' + can) { n.textContent = can; n.hidden = !can; }
+}
+
+/* work icons: one set of drawings, used on the canvas and in the sheets */
+const INK = '#17254a';
+const page = (d, col = '#fffdf6') => d.poly([[-7, -10], [4, -10], [8, -6], [8, 10], [-7, 10]], col);
+const ICONS = {
+  bank(c, d) { d.poly([[-10, -3], [0, -10], [10, -3]], '#e3a72f'); d.rect(-9, 6, 18, 3, '#c9ced6'); for (const x of [-7, -1.5, 4]) d.rect(x, -3, 3, 9, '#fffdf6'); },
+  receipts(c, d) { d.poly([[-6, -10], [6, -10], [6, 9], [3, 6.5], [0, 9], [-3, 6.5], [-6, 9]], '#fffdf6'); for (const y of [-6, -2.5]) d.line([[-3.5, y], [3.5, y]], '#5a6488', 1.3); d.line([[-3.5, 2], [3.5, 2]], '#cf4a32', 1.8); },
+  payroll(c, d) { d.rect(-10, -6.5, 20, 13, '#a8d472'); d.oval(0, 0, 3.8, 3.8, '#fffdf6'); d.dot(-7, 0, 1.3, INK); d.dot(7, 0, 1.3, INK); d.line([[0, -2], [0, 2]], INK, 1.4); },
+  sales(c, d) { d.rect(-9, 2, 4.6, 7, '#3f7fd0'); d.rect(-2.3, -3, 4.6, 12, '#e3a72f'); d.rect(4.4, -9, 4.6, 18, '#2f7d5b'); },
+  contracts(c, d) { page(d); for (const y of [-6, -3, 0]) d.line([[-4, y], [4, y]], '#8a93b0', 1.2); d.line([[-4, 6], [-2, 3.5], [0, 6.5], [2, 4], [5, 6]], '#3f7fd0', 1.5); },
+  books(c, d) { d.rect(-8, -9, 16, 18, '#2f7d5b'); d.rect(-8, -9, 4, 18, '#1f5d43'); d.rect(-1.5, -5, 7, 4.5, '#fffdf6'); d.line([[0, 4], [1.8, 6], [5, 2]], '#fffdf6', 1.7); },
+  forecast(c, d) { d.rect(-10, -9, 20, 17, '#fffdf6'); d.line([[-7, 4], [-3, -1], [1, 1.5], [7, -6]], '#2f7d5b', 2.2); d.dot(7, -6, 1.8, '#e3a72f'); },
+  workpaper(c, d) { d.poly([[-10, -7], [-3, -7], [-1, -4.5], [10, -4.5], [10, 9], [-10, 9]], '#d9789f'); d.rect(-7, -1, 14, 7, '#fffdf6'); d.line([[-4, 1.4], [4, 1.4]], '#a03a6e', 1.3); d.line([[-4, 4], [2, 4]], '#a03a6e', 1.3); },
+  model(c, d) { for (const k of [-4, 0, 4]) { d.line([[k, -10], [k, 10]], '#5a6488', 1.4); d.line([[-10, k], [10, k]], '#5a6488', 1.4); } d.rect(-7, -7, 14, 14, '#14798a'); d.rect(-3.4, -3.4, 6.8, 6.8, '#8ff0e6'); },
+  report(c, d) { page(d); d.line([[-4, -6], [2, -6]], INK, 1.6); d.rect(-4.4, 2, 2.6, 5, '#3f7fd0', true); d.rect(-.8, -1, 2.6, 8, '#e3a72f', true); d.rect(2.8, 0, 2.6, 7, '#2f7d5b', true); },
+  deck(c, d) { d.line([[-5, 10], [0, 3], [5, 10]], '#7a5539', 1.8); d.rect(-10, -9, 20, 13, '#17254a'); d.oval(-4, -2.5, 3.6, 3.6, '#e3a72f'); d.line([[2, -5], [7, -5]], '#fffdf6', 1.5); d.line([[2, -1.5], [7, -1.5]], '#fffdf6', 1.5); },
+  filing(c, d) { page(d); d.line([[-4, -6], [2, -6]], '#a03a6e', 2); d.line([[-4, -2.5], [4, -2.5]], '#8a93b0', 1.2); d.oval(3, 5, 5, 5, '#2f7d5b'); d.line([[.6, 5], [2.4, 7], [5.6, 3]], '#fffdf6', 1.6); },
+  plan(c, d) { d.poly([[-10, -7], [-3.5, -9], [3.5, -7], [10, -9], [10, 7], [3.5, 9], [-3.5, 7], [-10, 9]], '#f6dbe7'); d.line([[-7, 4], [-2, -1], [2, 2], [6, -4]], '#a03a6e', 1.7); d.dot(-7, 4, 1.8, INK); d.dot(6, -4, 2.2, '#cf4a32'); },
+  assistant(c, d) { d.line([[0, -6], [0, -10]], INK, 1.4); d.dot(0, -10, 1.6, '#e3a72f'); d.rect(-8, -6, 16, 13, '#8ad0d6'); d.dot(-3.4, -.6, 1.9, INK); d.dot(3.4, -.6, 1.9, INK); d.line([[-3, 4], [3, 4]], INK, 1.5); d.line([[-10, -2], [-10, 3]], '#14798a', 2.2); d.line([[10, -2], [10, 3]], '#14798a', 2.2); }
+};
+function drawIcon(c, k, x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s); c.lineJoin = 'round'; c.lineCap = 'round';
+  const done = (fill, bare) => { c.fillStyle = fill; c.fill(); if (!bare) { c.strokeStyle = 'rgba(23,37,74,.75)'; c.lineWidth = 1; c.stroke(); } };
+  ICONS[k](c, {
+    oval(a, b, r, q, f) { c.beginPath(); c.ellipse(a, b, r, q, 0, 0, 7); done(f); }, dot(a, b, r, f) { c.beginPath(); c.arc(a, b, r, 0, 7); done(f, true); },
+    poly(p, f) { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); done(f); },
+    rect(a, b, w, h, f, bare) { c.beginPath(); c.rect(a, b, w, h); done(f, bare); },
+    line(p, f, w) { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.strokeStyle = f; c.lineWidth = w; c.stroke(); }
+  });
+  c.restore();
+}
+const iconCache = {};
+function iconURL(k) {
+  if (!iconCache[k]) { const e = document.createElement('canvas'); e.width = e.height = 96; drawIcon(e.getContext('2d'), k, 48, 48, 3.7); iconCache[k] = e.toDataURL(); }
+  return iconCache[k];
+}
+
+
+/* campus drawing */
+function drawDesk(i, t) {
+  const [gx, gy] = deskXY(i), p = C().desks[i], [x, y] = iso(gx, gy);
+  BP['p' + i] = { x, y: y - 24, h: 14, by: y };
+  if (!p) return;
+  poly(diamond(gx, gy, .04), '#e9e2cc', '#cfc8ae');
+  prism(gx, gy, .36, .34, 5, '#c99a6b', 2);
+  if (!p.c) {   // an open laptop on a clear desk
+    const q = iso(gx, gy); poly([[q[0] - 6, q[1] - 8], [q[0] + 1, q[1] - 4.5], [q[0] + 7, q[1] - 7.5], [q[0], q[1] - 11]], '#c9ced6', OUT); poly([[q[0] - 6, q[1] - 8], [q[0], q[1] - 11], [q[0], q[1] - 18], [q[0] - 6, q[1] - 15]], '#a9d8e8', OUT);
+    return;
+  }
+  const g = p.t / INTAKE[p.c].time, done = g >= 1;
+  for (const v of [-.16, .16]) for (const u of [-.17, .17]) {
+    const h = 1.5 + 8 * g; prism(gx + u, gy + v, .11, .1, h, done ? '#fff3cf' : '#fffdf6', 7);
+    if (done) { const q = iso(gx + u, gy + v); drawIcon(cx, p.c, q[0], q[1] - 21 - (reduceMotion ? 0 : Math.abs(Math.sin(t * 2.4 + gx + gy)) * 1.6), .56); }
+  }
+}
+function drawPerson(x, y, col, t, i, busy) {
+  const bob = reduceMotion || !busy ? 0 : Math.abs(Math.sin(t * 5 + i * 2)) * 1.2, skin = ['#f0c9a4', '#a86f47', '#dca77c'][i % 3], hair = ['#3b2a20', '#1d1d24', '#8a4a2a'][i % 3];
+  cx.save(); cx.translate(x, y); cx.strokeStyle = OUT; cx.lineWidth = .8;
+  const el = (a, b, r, q, c) => { cx.beginPath(); cx.ellipse(a, b, r, q, 0, 0, 7); cx.fillStyle = c; cx.fill(); cx.stroke(); };
+  el(0, -5.5, 4, 5.5, col); el(0, -13 - bob, 3.2, 3.4, skin); cx.fillStyle = hair; cx.beginPath(); cx.arc(0, -14 - bob, 3.4, Math.PI, 0); cx.fill();
+  poly([[-5, -4], [5, -4], [6, 0], [-6, 0]], '#c9ced6', OUT);
+  cx.restore();
+}
+function drawTeam(id, B, m, t) {
+  const { gx, gy } = B, [x, y] = iso(gx, gy), k = .44;
+  const a = iso(gx - k, gy - k), b = iso(gx + k, gy - k), d = iso(gx - k, gy + k);
+  poly(diamond(gx, gy, .05), B.floor, OUT);
+  poly([d, a, up(a, 13), up(d, 13)], B.color, OUT); poly([a, b, up(b, 13), up(a, 13)], shade(B.color, .18), OUT);
+  [[-.17, -.14], [.2, -.1], [-.02, .2]].forEach((o, i) => { const q = iso(gx + o[0], gy + o[1]); drawPerson(q[0], q[1], B.color, t, i, m.st === 'busy'); });
+  BP['f_' + id] = { x, y: y - 36, h: 14, by: y };
+}
+function drawSite(id, B) {
+  const [x, y] = iso(B.gx, B.gy), open = level() >= B.lvl;
+  poly(diamond(B.gx, B.gy, .1), '#d9cfa9', '#b9ad82');
+  cx.fillStyle = '#7a5539'; cx.fillRect(x - 1, y - 12, 2, 12);
+  cx.fillStyle = open ? '#e3a72f' : '#fffdf6'; cx.strokeStyle = OUT; cx.lineWidth = .8; cx.beginPath(); cx.rect(x - 14, y - 24, 28, 12); cx.fill(); cx.stroke();
+  cx.fillStyle = INK; cx.font = '700 7px "IBM Plex Mono",monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(open ? 'BUILD' : 'LVL ' + B.lvl, x, y - 17.8);
+  BP['f_' + id] = { x, y: y - 30, h: 14, by: y };
+}
+function drawFront() {
+  const P = prism(FRONT.gx, FRONT.gy, .3, .3, 9, '#c99a6b'), [x, y] = iso(FRONT.gx, FRONT.gy);
+  cx.fillStyle = '#7a5539'; for (const p of [P.D, P.C, P.B]) cx.fillRect(p[0] - 1, p[1] - 15, 2, 15);
+  const e = .38, a = [iso(FRONT.gx - e, FRONT.gy - e), iso(FRONT.gx + e, FRONT.gy - e), iso(FRONT.gx + e, FRONT.gy + e), iso(FRONT.gx - e, FRONT.gy + e)].map(p => up(p, 24));
+  poly([a[3], a[2], [a[2][0], a[2][1] + 5], [a[3][0], a[3][1] + 5]], '#2b3f78', OUT); poly([a[2], a[1], [a[1][0], a[1][1] + 5], [a[2][0], a[2][1] + 5]], '#1d2c58', OUT); poly(a, '#fffdf6', OUT);
+  for (let i = 0; i < 4; i += 2) poly([mix(a[0], a[1], i / 4), mix(a[0], a[1], (i + 1) / 4), mix(a[3], a[2], (i + 1) / 4), mix(a[3], a[2], i / 4)], '#2b3f78');
+  BP.f_front = { x, y: y - 46, h: 24, by: y };
+}
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+function campusBubble(key, t, o) {
+  const p = BP[key]; if (!p) return;
+  const y = p.y + (reduceMotion ? 0 : Math.sin(t * 3 + p.x) * (o.go ? 2.2 : .8)), r = 13;
+  cx.save(); cx.translate(p.x, y);
+  poly([[-4, r - 2], [4, r - 2], [0, r + 6]], o.bg, OUT);
+  cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fillStyle = o.bg; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1; cx.stroke();
+  if (o.icon) drawIcon(cx, o.icon, 0, 0, .78);
+  if (o.txt) { cx.fillStyle = o.fg || INK; cx.font = '800 9px "Bricolage Grotesque",sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(o.txt, 0, .5); }
+  if (o.frac != null) ring(r, o.frac, '#2f7d5b');
+  cx.restore();
+}
+const CAMPUSTREES = [[0, 0], [2, 0], [0, 2], [5, 0], [5, 2], [5, 4], [4, 6.2], [5, 4.6]];
+function drawCampus(t, dt) {
+  const th = theme(), f = C();
+  const T = iso(-.5, -.5), Rr = iso(N - .5, -.5), Bm = iso(N - .5, N - .5), Lf = iso(-.5, N - .5);
+  poly([Lf, Bm, up(Bm, -12), up(Lf, -12)], th.side, OUT); poly([Bm, Rr, up(Rr, -12), up(Bm, -12)], th.side2, OUT);
+  for (const tl of TILES) poly(diamond(tl.gx, tl.gy), tl.gx === ROAD ? th.road : (tl.gx + tl.gy) % 2 ? th.g1 : th.g2, tl.gx === ROAD ? null : th.edge);
+  poly([T, Rr, Bm, Lf], null, OUT);
+  for (let i = 0; i < MAXDESKS; i++) drawDesk(i, t);
+  if (van != null) { van += dt * 2.6; if (van > N + 1) van = null; }
+  const gy = van == null ? FRONT.gy : FRONT.gy + van, objs = [];
+  if (gy < N - .6) objs.push({ d: ROAD - .1 + gy, f: () => { prism(ROAD - .12, gy, .13, .3, 9, '#f6f1e1', 3); prism(ROAD - .12, gy + .4, .12, .1, 7, '#2b3f78', 3); } });
+  CAMPUSTREES.forEach((q, i) => objs.push({ d: q[0] + q[1], f: () => drawTree(q[0], q[1], t, .8 + (i % 3) * .1) }));
+  for (const id in ROOMS) {
+    const B = ROOMS[id], m = f.b[id];
+    objs.push({ d: B.gx + B.gy, f: () => { if (!m) drawSite(id, B); else if (B.kind === 'team') drawTeam(id, B, m, t); else drawBuilding(Object.assign({ id: 'f_' + id, gx: B.gx, gy: B.gy }, B.look), {}, t); } });
+  }
+  objs.push({ d: FILES.gx + FILES.gy, f: () => drawBuilding({ id: 'f_files', gx: FILES.gx, gy: FILES.gy, size: 2, body: '#2b3f78', roof: '#e3a72f', style: 'pyr' }, {}, t) });
+  objs.push({ d: FRONT.gx + FRONT.gy, f: drawFront });
+  objs.sort((a, b) => a.d - b.d).forEach(o => o.f());
+  for (const id in f.b) {
+    const m = f.b[id], B = ROOMS[id];
+    if (B.kind === 'team') {
+      if (m.st === 'ready') campusBubble('f_' + id, t, { icon: B.gives, bg: '#e3a72f', go: 1 });
+      else if (m.st === 'busy') campusBubble('f_' + id, t, { icon: B.gives, bg: '#fffdf6', frac: 1 - m.t / B.time });
+      else campusBubble('f_' + id, t, { icon: 'books', bg: have('books') >= BATCH ? '#fffdf6' : '#d6d3c8', go: have('books') >= BATCH });
+    } else if (m.out.length) campusBubble('f_' + id, t, { icon: m.out[0], bg: '#e3a72f', go: 1 });
+    else if (m.q.length) campusBubble('f_' + id, t, { icon: m.q[0], bg: '#fffdf6', frac: m.t / B.make[m.q[0]].time });
+  }
+  const can = f.orders.some(o => !o.wait && hasAll(o.need));
+  campusBubble('f_front', t, { txt: can ? 'Send' : 'Inbox', bg: can ? '#2f7d5b' : '#fffdf6', fg: can ? '#fff' : INK, go: can });
+}
+/* campus input: tap a room, or press and drag across the desks */
+function campusAt(ev) {
+  const r = cv.getBoundingClientRect(), wx = (ev.clientX - r.left - ox) / sc, wy = (ev.clientY - r.top - oy) / sc;
+  let best = null, bd = 1e9;
+  for (const id of ['files', 'front', ...Object.keys(ROOMS)]) {
+    const p = BP['f_' + id]; if (!p) continue;
+    const dB = ROOMS[id] && !C().b[id] ? 1e9 : Math.hypot(wx - p.x, wy - p.y), body = Math.abs(wx - p.x) < 24 && wy > p.y && wy < p.by + 12;
+    const d = dB < 18 ? dB : body ? 20 + Math.hypot(wx - p.x, wy - (p.by - p.h / 2)) : 1e9;
+    if (d < bd) { bd = d; best = id; }
+  }
+  const gx = Math.round(wx / TW + wy / TH), gy = Math.round(wy / TH - wx / TW), i = gx + (gy - 3) * 3;
+  const plot = gx >= 0 && gx < 3 && gy >= 3 && gy < 7 ? i : -1;
+  return plot >= 0 && bd > 18 ? { desk: plot } : best ? { b: best } : {};
+}
+let sweep = null;
+function sweepAt(ev) {
+  const i = campusAt(ev).desk, p = i != null && C().desks[i]; if (!p) return;
+  if (sweep === 'cut' && ready(p)) collectWork(i); else if (sweep === 'sow' && !p.c) startWork(i);
+}
+function campusDown(ev) {
+  const h = campusAt(ev);
+  if (h.b) return tapRoom(h.b);
+  if (h.desk == null) return;
+  const p = C().desks[h.desk];
+  if (!p) return openCampus('build');
+  if (p.c && !ready(p)) return floatAt('p' + h.desk, Math.ceil((INTAKE[p.c].time - p.t) / (1 + .25 * C().scan)) + 's to go');
+  sweep = p.c ? 'cut' : 'sow'; sweepAt(ev);
+}
 
 /* ---------- pause, saved games, new game ---------- */
 const GAMES_KEY = 'ledger-lane-games-v1';
@@ -836,7 +1303,7 @@ function setPaused(v) {
   b.setAttribute('aria-label', v ? 'Resume the game' : 'Pause the game');
 }
 function loadGames() {
-  try { const g = JSON.parse(localStorage.getItem(GAMES_KEY)); if (Array.isArray(g)) return g.filter(x => x && valid(x.state) && x.state.id); } catch (e) {}
+  try { const g = JSON.parse(localStorage.getItem(GAMES_KEY)); if (Array.isArray(g)) return g.filter(x => x && valid(x.state) && x.state.id).map(x => { upgradeSave(x.state); return x; }); } catch (e) {}
   return [];
 }
 function storeGames(g) {
@@ -875,7 +1342,7 @@ function saveCopy() {
   toast(storeGames(g) ? 'Copy saved. You can load it later from this menu.' : 'This browser would not save the copy.', '');
   openMenu();
 }
-const summary = st => LEVELS[st.ch || 0].name + ' level \u00b7 reputation ' + levelOf(st) + ' \u00b7 ' + money(st.cash) + ' \u00b7 ' + clientCount(st) + (clientCount(st) === 1 ? ' client' : ' clients');
+const summary = st => LEVELS[st.ch || 0].name + ' level \u00b7 reputation ' + levelOf(st) + ' \u00b7 ' + money(st.cash) + ' \u00b7 ' + (st.ch === 2 && st.campus ? st.campus.filled + ' requests filled' : clientCount(st) + (clientCount(st) === 1 ? ' client' : ' clients'));
 function openMenu() {
   delArmed = null;
   const games = loadGames();
@@ -907,31 +1374,35 @@ setPaused(false);
 /* ---------- HUD ---------- */
 const cache = {};
 function setText(id, v) { if (cache[id] !== v) { cache[id] = v; $(id).textContent = v; } }
-function hud() {
-  setText('cash', money(S.cash));
-  $('cash').classList.toggle('neg', S.cash < 0);
+function firmHud() {
   let ar = 0;
   for (const b of BIZ) { const L = S.lots[b.id]; if (['invoiced', 'pay', 'overdue', 'nudging'].includes(L.st)) ar += fee(b, L); }
   setText('ar', money(ar));
-  const lv = level(); setText('lvl', Math.min(lv, MAXREP) + '/' + MAXREP);
-  const lo = XP[lv - 1], hi = XP[lv];
-  const pct = hi === Infinity ? 100 : Math.round((S.xp - lo) / (hi - lo) * 100);
-  if (cache.xp !== pct) { cache.xp = pct; $('xpbar').style.width = pct + '%'; }
   setText('payday', Math.ceil(S.payT) + 's');
   const nt = net(), an = Math.abs(nt);
   setText('burn', (nt < 0 ? '\u2212$' : '+$') + (an >= 1000 ? (an / 1000).toFixed(1) + 'K' : an));
   $('burn').classList.toggle('plus', nt >= 0);
-  setText('leveltag', LEVELS[S.ch].name);
-  if (cache.ch !== S.ch) { cache.ch = S.ch; $('stage').dataset.ch = S.ch; }
   const cc = clientCount(S);
   if (S.ch === 1) {
-    const filed = BIZ.filter(b => isClient(S.lots[b.id].st) && S.lots[b.id].fs === S.season).length;
-    setText('pill', 'Deadline ' + Math.ceil(S.dl) + 's \u00b7 ' + filed + ' of ' + cc + ' filed');
-  } else setText('pill', S.ch === 2 ? plain(S.hours) + ' hours saved \u00b7 ' + liveCount(S) + ' live' : cc + ' of ' + BIZ.length + ' businesses signed');
-  $('pill').classList.toggle('hurry', S.ch === 1 && S.dl < 20);
+    const owe = BIZ.map(b => S.lots[b.id]).filter(L => isClient(L.st) && L.tier >= 1);
+    setText('pill', 'Deadline ' + Math.ceil(S.dl) + 's \u00b7 ' + owe.filter(L => !taxDue(L)).length + '/' + owe.length + ' filed \u00b7 ' + liveCount(S) + ' AI live');
+  } else setText('pill', cc + ' of ' + BIZ.length + ' businesses signed');
+  $('pill').classList.toggle('hurry', S.ch === 1 && S.dl < 20 && BIZ.some(b => isClient(S.lots[b.id].st) && taxDue(S.lots[b.id])));
+}
+function hud() {
+  setText('cash', money(S.cash));
+  $('cash').classList.toggle('neg', S.cash < 0);
+  if (S.ch !== 2) firmHud(); else campusHud();
+  const lv = level(); setText('lvl', Math.min(lv, MAXREP) + '/' + MAXREP);
+  const lo = XP[lv - 1], hi = XP[lv];
+  const pct = hi === Infinity ? 100 : Math.round((S.xp - lo) / (hi - lo) * 100);
+  if (cache.xp !== pct) { cache.xp = pct; $('xpbar').style.width = pct + '%'; }
+  setText('leveltag', LEVELS[S.ch].name);
+  if (cache.ch !== S.ch) { cache.ch = S.ch; $('stage').dataset.ch = S.ch; dressLevel(); }
   const g = goals()[S.goal];
-  setText('goaltext', S.won[S.ch] ? (S.ch < 2 ? 'Level won. Tap to open the ' + LEVELS[S.ch + 1].practice : 'You built the whole firm. Keep it thriving.') : g ? g.t : winHint());
+  setText('goaltext', S.won[S.ch] ? (S.ch < 2 ? 'Level won. Tap to open the ' + LEVELS[S.ch + 1].practice : 'You built the whole firm. Keep the campus busy.') : g ? g.t : winHint());
   setText('goalreward', g && !S.won[S.ch] ? '+' + money(g.r) : '');
+  if (S.ch === 2) return;
   const chips = $('team').children;
   S.staff.forEach((m, i) => {
     const c = chips[i]; if (!c) return;
@@ -946,7 +1417,19 @@ function winHint() {
   const c = WINS[S.ch](S).filter(x => x[1] < x[2]).sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
   return c ? c[0] + ': ' + c[3](c[1]) + ' of ' + c[3](c[2]) : '';
 }
+// labels and docks that differ on the campus
+function dressLevel() {
+  const campus = S.ch === 2;
+  $('arlbl').textContent = campus ? 'Filled' : 'Owed to you'; $('replbl').textContent = campus ? 'Level' : 'Reputation'; $('paylbl').textContent = campus ? 'Files' : 'Payday';
+  $('btnShop').textContent = campus ? 'Build' : 'Grow the firm'; $('intake').hidden = !campus; $('payday').style.color = '';
+  if (campus) $('pill').classList.remove('hurry');
+  cv.setAttribute('aria-label', campus ? 'Your campus. Tap or drag across desks to start and collect work, and tap rooms and teams to use them.' : 'Your town. Tap the bubbles over businesses to win clients, do their work and collect payment.');
+}
 function renderTeam() {
+  if (S.ch === 2) {
+    $('team').innerHTML = '<button class="fbtn" type="button" data-room="orders">Requests<b id="ordn" hidden></b></button><button class="fbtn" type="button" data-room="files">Files</button>';
+    return;
+  }
   $('team').innerHTML = S.staff.map(m => `<div class="chip"><div class="ava" style="--c:${m.color}"><b>${esc(m.name[0])}</b></div>
     <div><div class="who">${esc(m.name)}</div><div class="what">Free</div></div></div>`).join('');
 }
@@ -1009,7 +1492,7 @@ function diamond(gx, gy, inset = 0) {
 const THEME = [
   { side: '#9dc29f', side2: '#84ab89', road: '#5d6785', lot: '#ebe3c6', g1: '#c5dfc1', g2: '#d5e9d0', edge: '#a9cbaa', pond: '#8cc7de', t1: '#2f7d5b', t2: '#3c9a6e' },
   { side: '#b9cbd8', side2: '#9db3c4', road: '#6a7590', lot: '#e4e6e4', g1: '#e6eff4', g2: '#f6fafc', edge: '#cbdbe5', pond: '#bfe0ee', t1: '#3f7f6c', t2: '#eef6f9' },
-  { side: '#2c5a66', side2: '#234a57', road: '#141c3b', lot: '#3d5a78', g1: '#2f6a6e', g2: '#377679', edge: '#4a8d8e', pond: '#46b8d6', t1: '#1f5d57', t2: '#2f8a7c' }
+  { side: '#b3ab94', side2: '#978f79', road: '#8d96b0', lot: '#ebe3c6', g1: '#cfe3bd', g2: '#dcebcd', edge: '#bdd4aa', pond: '#8cc7de', t1: '#2f7d5b', t2: '#3c9a6e' }
 ];
 const theme = () => THEME[S.ch];
 function drawGround() {
@@ -1026,7 +1509,7 @@ function drawGround() {
     if (t.type === 'pond') poly(diamond(t.gx, t.gy, .12), th.pond, '#5f9db8');
   }
   poly([T, Rr, Bm, Lf], null, OUT);
-  cx.save(); cx.setLineDash([5, 6]); cx.strokeStyle = S.ch === 2 ? '#5fe0e6' : '#f6f1e1'; cx.lineWidth = 1.4;
+  cx.save(); cx.setLineDash([5, 6]); cx.strokeStyle = '#f6f1e1'; cx.lineWidth = 1.4;
   cx.beginPath();
   let a = iso(-.5, ROAD), b = iso(N - .5, ROAD); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]);
   a = iso(ROAD, -.5); b = iso(ROAD, N - .5); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]);
@@ -1096,7 +1579,7 @@ function drawBuilding(b, L, t) {
     cx.beginPath(); cx.ellipse(tx, ty - 20, 4, 2, 0, 0, 7); cx.fillStyle = '#e8edf2'; cx.fill(); cx.stroke();
   }
   const P = prism(b.gx, b.gy, E, E, h, b.body);
-  const lit = i => S.ch === 2 || (i + Math.floor(t / 4 + b.gx)) % 3 !== 0;
+  const lit = i => L.live || (i + Math.floor(t / 4 + b.gx)) % 3 !== 0;
   const rows = b.size === 1 ? 1 : b.size === 2 ? 2 : 3;
   windows(P.L, 2, rows, lit, b.glass);
   if (b.garage) { quad(P.R, .14, .86, 0, b.size === 1 ? .62 : .4, '#3b4257', OUT); quad(P.R, .14, .86, b.size === 1 ? .3 : .2, b.size === 1 ? .34 : .22, '#5d6785'); }
@@ -1176,10 +1659,10 @@ function drawOffice(t) {
   cx.strokeStyle = '#17254a'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(ap[0], ap[1]); cx.lineTo(ap[0], ap[1] - 16); cx.stroke();
   const w = reduceMotion ? 0 : Math.sin(t * 4) * 1.5;
   poly([[ap[0], ap[1] - 16], [ap[0] + 11, ap[1] - 13 + w], [ap[0], ap[1] - 9]], '#cf4a32', OUT);
-  if (S.ch >= 1) {   // tax wing
+  if (S.ch === 1) {   // tax wing
     const w1 = prism(gx + .3, gy + .3, .16, .16, 16, '#8b3a3a'); quad(w1.L, .25, .75, 0, .6, '#e3a72f', OUT); quad(w1.R, .2, .8, .3, .75, '#fff0b8', OUT);
   }
-  if (S.ch === 2) {  // AI mast
+  if (S.ch === 1) {  // AI mast
     const g = reduceMotion ? .6 : .4 + .4 * Math.abs(Math.sin(t * 2));
     cx.fillStyle = `rgba(95,224,230,${g})`; cx.beginPath(); cx.arc(ap[0], ap[1] - 18, 6, 0, 7); cx.fill();
     cx.fillStyle = '#eaffff'; cx.beginPath(); cx.arc(ap[0], ap[1] - 18, 2.6, 0, 7); cx.fill();
@@ -1188,15 +1671,28 @@ function drawOffice(t) {
 }
 
 /* bubbles */
-const NOBUBBLE = { idle: 1, vacant: 1, wait: 1, filed: 1 };
+const NOBUBBLE = { idle: 1, vacant: 1, wait: 1 };
 const ACTIONABLE = { docs: 1, audit: 1, drift: 1, lead: 1, propose: 1, work: 1, pay: 1, overdue: 1 };
 function ring(r, frac, col, w = 2.6) {
   cx.strokeStyle = 'rgba(23,37,74,.15)'; cx.lineWidth = w; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke();
   cx.strokeStyle = col; cx.lineCap = 'round'; cx.beginPath(); cx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(frac, 0, 1)); cx.stroke();
 }
+// level two: three dots under each client for CFO, Tax and AI, and a gold plus when one can be added
+function drawServices(p, L, t) {
+  JOBKEYS.forEach((k, i) => {
+    const on = k === 'ai' ? L.live : L.tier >= i;
+    cx.beginPath(); cx.arc(p.x + (i - 1) * 9, p.by + 16, 3.4, 0, 7); cx.fillStyle = on ? JOBS[k].color : '#fffdf6'; cx.fill();
+    cx.strokeStyle = L.tier >= i ? JOBS[k].color : 'rgba(23,37,74,.35)'; cx.lineWidth = 1.3; cx.stroke();
+  });
+  if (!canAdd(L)) return;
+  const x = p.x + 22, y = p.by + 12 + (reduceMotion ? 0 : Math.sin(t * 4) * 1.5);
+  cx.beginPath(); cx.arc(x, y, 7.5, 0, 7); cx.fillStyle = '#e3a72f'; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1; cx.stroke();
+  cx.fillStyle = '#17254a'; cx.fillRect(x - 4, y - 1, 8, 2); cx.fillRect(x - 1, y - 4, 2, 8);
+}
 function drawBubble(b, L, t) {
   const p = BP[b.id]; if (!p) return;
-  const st = L.st; if (NOBUBBLE[st]) return;
+  const st = L.st;
+  if (NOBUBBLE[st]) return;
   const bob = reduceMotion ? 0 : Math.sin(t * 3 + b.gx * 2 + b.gy) * (ACTIONABLE[st] ? 2.4 : 1);
   let x = p.x, y = p.y + bob;
   if ((st === 'overdue' || st === 'audit') && !reduceMotion) x += Math.sin(t * 22) * 1.2;
@@ -1223,12 +1719,16 @@ function drawBubble(b, L, t) {
     cx.beginPath(); cx.rect(-6.5, -4.5, 13, 9); cx.fill(); cx.stroke();
     cx.beginPath(); cx.moveTo(-6.5, -4.5); cx.lineTo(0, 1); cx.lineTo(6.5, -4.5); cx.stroke();
     ring(r, 1 - L.t / L.tot, '#17254a');
+  } else if (st === 'work' && S.ch === 1) {
+    const J = JOBS[L.job], left = L.job === 'tax' ? S.dl / SEASON : 1 - L.age / PATIENCE;
+    cx.fillStyle = J.color; cx.font = '800 10px "Bricolage Grotesque",sans-serif'; cx.fillText(J.tag, 0, .5);
+    ring(r, left > 0 ? left : 1, left > .4 ? '#2f7d5b' : '#cf4a32');
   } else if (st === 'work') {
     cx.fillStyle = '#e9dfc0'; cx.strokeStyle = '#17254a'; cx.lineWidth = 1;
     cx.beginPath(); cx.rect(-5.5, -6, 11, 13); cx.fill(); cx.stroke();
     cx.fillStyle = '#17254a'; cx.fillRect(-2.5, -8, 5, 3.4);
     cx.beginPath(); for (const yy of [-1.5, 1.5, 4.5]) { cx.moveTo(-3, yy); cx.lineTo(3, yy); } cx.stroke();
-    const left = S.ch === 1 ? S.dl / SEASON : 1 - L.age / PATIENCE;
+    const left = 1 - L.age / PATIENCE;
     ring(r, left > 0 ? left : 1, left > .4 ? '#2f7d5b' : '#cf4a32');
   } else if (st === 'docs') {
     cx.fillStyle = '#17254a'; cx.font = '800 9.5px "Bricolage Grotesque",sans-serif'; cx.fillText('Docs', 0, .5);
@@ -1261,9 +1761,7 @@ function drawBubble(b, L, t) {
   cx.restore();
 }
 
-function draw(t, dt) {
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
-  cx.save(); cx.translate(ox, oy); cx.scale(sc, sc);
+function drawTown(t) {
   drawGround(); drawCars(t);
   const objs = [];
   for (const tl of TILES) if (tl.type === 'grass') {
@@ -1277,7 +1775,13 @@ function draw(t, dt) {
   }
   objs.push({ d: OFFICE.gx + OFFICE.gy, f: () => drawOffice(t) });
   objs.sort((a, b) => a.d - b.d).forEach(o => o.f());
+  if (S.ch === 1) for (const b of BIZ) if (isClient(S.lots[b.id].st)) drawServices(BP[b.id], S.lots[b.id], t);
   for (const b of BIZ) drawBubble(b, S.lots[b.id], t);
+}
+function draw(t, dt) {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+  cx.save(); cx.translate(ox, oy); cx.scale(sc, sc);
+  if (S.ch === 2) drawCampus(t, dt); else drawTown(t);
   cx.textAlign = 'center'; cx.textBaseline = 'middle';
   // floating text
   for (let i = floats.length - 1; i >= 0; i--) {
@@ -1329,10 +1833,15 @@ function pick(ev) {
 }
 cv.addEventListener('pointerdown', ev => {
   if (!S) return;
+  if (S.ch === 2) return campusDown(ev);
   const hit = pick(ev);
   if (hit === 'office') openShop(); else if (hit) tapLot(hit);
 });
-cv.addEventListener('pointermove', ev => { if (S && ev.pointerType === 'mouse') cv.style.cursor = pick(ev) ? 'pointer' : 'default'; });
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { sweep = null; });
+cv.addEventListener('pointermove', ev => {
+  if (S && S.ch === 2) { if (sweep) sweepAt(ev); if (ev.pointerType === 'mouse') { const h = campusAt(ev); cv.style.cursor = h.b || h.desk != null ? 'pointer' : 'default'; } return; }
+  if (S && ev.pointerType === 'mouse') cv.style.cursor = pick(ev) ? 'pointer' : 'default';
+});
 
 /* ---------- loop and boot ---------- */
 let prev = 0, clock = 0, saveT = 0, shopT = 0;
@@ -1342,7 +1851,7 @@ function frame(now) {
   if (!paused && sheetKind !== 'intro' && sheetKind !== 'win') tick(dt);
   draw(clock, paused ? 0 : dt); hud();
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }
-  shopT += dt; if (shopT > .4) { shopT = 0; refreshShop(); }
+  shopT += dt; if (shopT > .4) { shopT = 0; refreshShop(); refreshCampus(); }
   requestAnimationFrame(frame);
 }
 let started = false;
