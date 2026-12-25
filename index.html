@@ -104,6 +104,16 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #sheet li{margin-top:5px}
 .act:disabled{background:#e9e4d2;color:#6f6c60;border-color:#aaa594;box-shadow:none;cursor:default}
 
+/* guided start on the campus: one step at a time, with the thing to tap highlighted */
+#guide{position:absolute;left:12px;right:12px;z-index:7;max-width:440px;margin:0 auto;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:0 4px 0 var(--ink);padding:9px 12px 10px}
+#guide .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#gstep{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ink-soft)}
+#gskip{font-size:12.5px;color:var(--ink-soft);text-decoration:underline;padding:4px 0 4px 12px}
+#gtext{font-size:15px;font-weight:700;line-height:1.3;margin-top:2px;text-wrap:pretty}
+#guide .act{margin-top:9px}
+.guided{outline:3px solid var(--gold);outline-offset:3px;animation:gpulse 1s ease-in-out infinite alternate}
+@keyframes gpulse{from{box-shadow:0 0 0 0 rgba(227,167,47,.7)}to{box-shadow:0 0 0 11px rgba(227,167,47,.12)}}
+
 /* dock */
 #dock{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card);border-top:2px solid var(--ink)}
 #team{flex:1;min-width:0;display:flex;gap:10px;overflow-x:auto;padding:2px}
@@ -197,6 +207,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <button id="btnMenu" class="ibtn" type="button" aria-label="Saved games and new game"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="2.4" rx="1"/><rect x="2" y="7.8" width="14" height="2.4" rx="1"/><rect x="2" y="12.6" width="14" height="2.4" rx="1"/></svg></button>
     <button id="btnShop" type="button">Grow the firm</button>
   </footer>
+  <div id="guide" hidden><div class="top"><span id="gstep"></span><button id="gskip" type="button">Skip the guide</button></div><p id="gtext" role="status"></p><button id="gdone" class="act small" type="button" hidden>Got it</button></div>
   <div id="scrim" hidden></div>
   <section id="sheet" hidden aria-live="polite">
     <button id="close" type="button" aria-label="Close">&times;</button>
@@ -393,6 +404,7 @@ function adopt(d) {
   if (!d.id) d.id = newId();
   if (!d.name) d.name = 'My firm';
   if (d.ch === 2 && !d.campus) d.campus = newCampus();
+  if (d.campus && d.campus.guide == null) { d.campus.guide = d.campus.filled ? -1 : 0; d.campus.base = {}; }
   d.up = Object.assign(f.up, d.up); d.stats = Object.assign(f.stats, d.stats);
   return d;
 }
@@ -809,6 +821,7 @@ $('sheetbody').addEventListener('click', e => {
   else if (a === 'propose') sendProposal(BIZ_BY_ID[el.dataset.id], +el.dataset.tier);
   else if (a === 'hire') hire();
   else if (a === 'upgrade') upgrade(el.dataset.id);
+  else if (a === 'guide') replayGuide();
   else if (a === 'level') enterLevel(+el.dataset.ch);
   else if (a === 'close') closeSheet();
   else if (a === 'pause') { closeSheet(); setPaused(true); }
@@ -857,7 +870,7 @@ function nextButton() {
 function openLevels() {
   const steps = LEVELS.map((l, i) => `<div class="step ${i === S.ch ? 'now' : i < S.ch ? 'won' : ''}">${l.name}<small>${S.won[i] ? 'Won' : i === S.ch ? 'Playing' : 'Locked'}</small></div>`).join('');
   showSheet('levels', `<h2>Win the ${LEVELS[S.ch].name} level</h2><div class="steps">${steps}</div>
-    <h3>All of these at the same time</h3>${critRows()}${nextButton()}`);
+    <h3>All of these at the same time</h3>${critRows()}${nextButton()}${S.ch === 2 ? '<div class="btnrow"><button class="act plain" type="button" data-act="guide">Show me how to play</button></div>' : ''}`);
 }
 function openWin() {
   const last = S.ch === 2;
@@ -935,7 +948,8 @@ const WANTS = {
 };
 function newCampus() {
   return { desks: Array.from({ length: 6 }, () => ({ c: null, t: 0 })), inv: { bank: 4, receipts: 4 }, files: 0, scan: 0, pick: 'bank',
-    b: { recon: { q: [], out: [], t: 0 }, cfo: { st: 'hungry', t: 0 } }, orders: [], served: {}, filled: 0, earned: 0, did: {} };
+    b: { recon: { q: [], out: [], t: 0 }, cfo: { st: 'hungry', t: 0 } }, guide: 0, base: {},
+    orders: [{ biz: 'coffee', need: { forecast: 2 }, pay: 2100, xp: 6 }], served: {}, filled: 0, earned: 0, did: {} };
 }
 const C = () => S.campus;
 const fileCap = () => FILES.base + FILES.step * C().files;
@@ -1134,6 +1148,83 @@ function campusHud() {
   const n = $('ordn'); if (n && n.textContent !== '' + can) { n.textContent = can; n.hidden = !can; }
 }
 
+/* guided start. C().guide is the step you are on, or -1 when it is finished or skipped. Each step's
+   now() gives [what to say, what to point at]: 'p' for desks, a room's id, or a CSS selector. */
+const since = k => (k === 'filled' ? C().filled : C().did[k] || 0) - (C().base[k] || 0);
+const sheetOn = (v, id) => sheetKind === 'campus' && campusView[0] === v && (!id || campusView[1] === id);
+const anyDesk = f => C().desks.some(f);
+const CLOSE = '#close', readyBubble = 'When its bubble turns gold, tap it to collect.';
+function deskStep(say) {
+  if (sheetKind) return ['Close this to get back to your desks.', CLOSE];
+  if (anyDesk(p => !p.c)) return [say, 'p'];
+  return anyDesk(ready) ? ['Your desks are finished. Drag across them to collect the work first.', 'p'] : ['Your desks are all busy. Give them a few seconds.', null];
+}
+const GUIDE = [
+  { ok: () => since('start') >= 3, now: () => deskStep('Press and drag across the empty desks to start your bank feeds. You can also tap them one at a time.') },
+  { ok: () => since('collect') >= 3, now: () => sheetKind ? ['Close this to get back to your desks.', CLOSE]
+    : anyDesk(ready) ? ['They are done. Drag across the desks again to collect the work.', 'p']
+    : anyDesk(p => p.c) ? ['Nice. Watch the paper stack up. This takes about 10 seconds.', null] : ['Drag across the empty desks to start some more work.', 'p'] },
+  { ok: () => C().pick === 'receipts' || since('books') > 0, now: () => sheetKind ? ['Close this first.', CLOSE] : ['Now tap Receipts to switch to a different kind of paperwork.', '[data-intake="receipts"]'] },
+  { ok: () => anyDesk(p => p.c === 'receipts') || since('books') > 0, now: () => !sheetKind && C().pick !== 'receipts' ? ['Tap Receipts first.', '[data-intake="receipts"]'] : deskStep('Drag across the desks to start your receipts.') },
+  { ok: () => C().b.recon.q.length + C().b.recon.out.length > 0 || since('books') > 0, now: () => {
+    if (!sheetOn('maker', 'recon')) return sheetKind ? ['Close this first.', CLOSE] : ['While those run, tap the reconciling room. It turns paperwork into clean books.', 'recon'];
+    return hasAll(ROOMS.recon.make.books.need) ? ['Tap Make. It uses one bank feed and one receipt.', '[data-act="make"]'] : ['You need a bank feed and a receipt. Close this and collect more from your desks.', CLOSE];
+  } },
+  { ok: () => since('books') >= 3, now: () => sheetKind ? ['It is working on your clean books. Close this to go back.', CLOSE]
+    : C().b.recon.out.length ? ['Your clean books are ready. Tap the reconciling room to collect them.', 'recon'] : ['The reconciling room is working. ' + readyBubble, null] },
+  { ok: () => C().b.cfo.st !== 'hungry' || since('forecast') > 0, now: () => sheetKind ? ['Close this first.', CLOSE]
+    : have('books') >= BATCH ? ['Tap your CFO team to hand them 3 clean books. They will turn them into forecasts.', 'cfo'] : ['Your CFO team needs 3 clean books. Make more in the reconciling room.', 'recon'] },
+  { ok: () => since('forecast') >= 3, now: () => sheetKind ? ['Close this to see your CFO team.', CLOSE]
+    : C().b.cfo.st === 'ready' ? ['The forecasts are ready. Tap your CFO team to collect them.', 'cfo']
+    : C().b.cfo.st === 'busy' ? ['Your CFO team is on it. This takes about 18 seconds. ' + readyBubble, null] : ['Hand your CFO team 3 clean books.', 'cfo'] },
+  { ok: () => since('filled') >= 1, now: () => {
+    const can = C().orders.some(o => !o.wait && hasAll(o.need));
+    if (!sheetOn('orders')) return sheetKind ? ['Close this first.', CLOSE] : ['Now get paid. Tap Requests to see what clients want.', '[data-room="orders"]'];
+    return can ? ['You have what this client needs. Tap Deliver.', '[data-act="deliver"]:not(:disabled)'] : ['Red numbers show what is missing. Make those, then come back here to deliver.', null];
+  } }
+];
+let guideAt = null;   // what the canvas should point at this frame
+function guideHud() {
+  const c = S.ch === 2 ? C() : null; let target = null; guideAt = null;
+  if (c && c.guide >= 0) while (c.guide < GUIDE.length && GUIDE[c.guide].ok()) c.guide++;
+  const show = !!c && c.guide >= 0 && !paused && (!sheetKind || sheetKind === 'campus'), end = show && c.guide >= GUIDE.length;
+  $('guide').hidden = !show; $('toasts').style.top = show ? $('guide').offsetHeight + 18 + 'px' : '';
+  if (show) {
+    let [say, at] = end ? ['That is the whole loop: collect, combine, deliver. Keep filling requests to level up, then tap Build to add rooms and teams.', null] : GUIDE[c.guide].now();
+    if (!end && !sheetKind && fileUsed() + BATCH > fileCap()) { say = 'Your file room is full. Tap Files and send out a few extras.'; at = '[data-room="files"]'; }
+    $('guide').style.top = $('stage').offsetTop + 8 + 'px';
+    setText('gstep', end ? 'You are set' : 'Step ' + (c.guide + 1) + ' of ' + GUIDE.length); setText('gtext', say);
+    $('gdone').hidden = !end; $('gskip').hidden = end;
+    if (at && /[#[]/.test(at)) target = document.querySelector(at); else guideAt = at;
+  }
+  document.querySelectorAll('.guided').forEach(e => { if (e !== target) e.classList.remove('guided'); });
+  if (target && !target.classList.contains('guided')) { target.classList.add('guided'); target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
+function endGuide() { if (S.ch === 2) C().guide = -1; }
+function replayGuide() { const c = C(); c.guide = 0; c.base = Object.assign({}, c.did, { filled: c.filled }); c.pick = 'bank'; renderIntake(); closeSheet(); }
+$('gskip').addEventListener('click', endGuide);
+$('gdone').addEventListener('click', endGuide);
+// a bouncing arrow over a room, or a fingertip sweeping across the desks that need attention
+function drawGuide(t) {
+  if (!guideAt) return;
+  const beat = reduceMotion ? .5 : .5 + .5 * Math.sin(t * 5);
+  if (guideAt === 'p') {
+    const want = C().desks.some(p => !p.c) && !(GUIDE[C().guide] === GUIDE[1] && anyDesk(ready)) ? p => !p.c : ready;
+    const ids = C().desks.map((p, i) => i).filter(i => want(C().desks[i])); if (!ids.length) return;
+    cx.save(); cx.globalAlpha = .45 + .55 * beat; for (const i of ids) { const [gx, gy] = deskXY(i); cx.lineJoin = 'round'; cx.strokeStyle = '#e3a72f'; cx.lineWidth = 3; const d = diamond(gx, gy, .03); cx.beginPath(); d.forEach((q, n) => n ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.closePath(); cx.stroke(); } cx.restore();
+    // sweep back and forth, row by row
+    const path = ids.slice().sort((a, b) => Math.floor(a / 3) - Math.floor(b / 3) || (Math.floor(a / 3) % 2 ? b - a : a - b)).map(i => iso(...deskXY(i)));
+    const u = reduceMotion ? 0 : (t * 1.6) % path.length, k = Math.min(Math.floor(u), path.length - 1), q = mix(path[k], path[Math.min(k + 1, path.length - 1)], u - k);
+    cx.fillStyle = 'rgba(227,167,47,.35)'; cx.beginPath(); cx.arc(q[0], q[1] - 6, 12, 0, 7); cx.fill();
+    cx.fillStyle = '#e3a72f'; cx.strokeStyle = INK; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(q[0], q[1] - 6, 6, 0, 7); cx.fill(); cx.stroke();
+    return;
+  }
+  const p = BP['f_' + guideAt]; if (!p) return;
+  const m = C().b[guideAt], bubble = !m.q || m.q.length + m.out.length > 0, y = p.y + (bubble ? -19 : 8) - 6 * beat;
+  poly([[p.x - 4, y - 20], [p.x + 4, y - 20], [p.x + 4, y - 10], [p.x + 10, y - 10], [p.x, y], [p.x - 10, y - 10], [p.x - 4, y - 10]], '#e3a72f', INK);
+  cx.strokeStyle = `rgba(227,167,47,${.4 + .6 * beat})`; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(p.x, p.by + 2, 32, 16, 0, 0, 7); cx.stroke();
+}
+
 /* work icons: one set of drawings, used on the canvas and in the sheets */
 const INK = '#17254a';
 const page = (d, col = '#fffdf6') => d.poly([[-7, -10], [4, -10], [8, -6], [8, 10], [-7, 10]], col);
@@ -1262,6 +1353,7 @@ function drawCampus(t, dt) {
   }
   const can = f.orders.some(o => !o.wait && hasAll(o.need));
   campusBubble('f_front', t, { txt: can ? 'Send' : 'Inbox', bg: can ? '#2f7d5b' : '#fffdf6', fg: can ? '#fff' : INK, go: can });
+  drawGuide(t);
 }
 /* campus input: tap a room, or press and drag across the desks */
 function campusAt(ev) {
@@ -1400,8 +1492,9 @@ function hud() {
   setText('leveltag', LEVELS[S.ch].name);
   if (cache.ch !== S.ch) { cache.ch = S.ch; $('stage').dataset.ch = S.ch; dressLevel(); }
   const g = goals()[S.goal];
-  setText('goaltext', S.won[S.ch] ? (S.ch < 2 ? 'Level won. Tap to open the ' + LEVELS[S.ch + 1].practice : 'You built the whole firm. Keep the campus busy.') : g ? g.t : winHint());
+  setText('goaltext', S.won[S.ch] ? (S.ch < 2 ? 'Level won. Tap to open the ' + LEVELS[S.ch + 1].practice : 'You built the whole firm. Keep the campus busy.') : S.ch === 2 && C().guide >= 0 ? 'Follow the steps to learn the campus' : g ? g.t : winHint());
   setText('goalreward', g && !S.won[S.ch] ? '+' + money(g.r) : '');
+  guideHud();
   if (S.ch === 2) return;
   const chips = $('team').children;
   S.staff.forEach((m, i) => {
